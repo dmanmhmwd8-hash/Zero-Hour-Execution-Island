@@ -130,3 +130,4 @@ func start_day(day_number: int, is_retry: bool) -> void:
 
 func accepts_player_input() -> bool:
 	return not _ended and campaign != null and campaign.intro_time <= 0.0
+

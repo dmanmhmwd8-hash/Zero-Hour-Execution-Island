@@ -15,6 +15,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Assemble file
         run: |
+          mkdir -p scripts/environment
           cat .gw_chunks/gw_1.txt .gw_chunks/gw_2.txt .gw_chunks/gw_3.txt .gw_chunks/gw_4.txt .gw_chunks/gw_5.txt .gw_chunks/gw_6.txt .gw_chunks/gw_7.txt .gw_chunks/gw_8.txt > scripts/environment/game_world.gd
           rm -rf .gw_chunks
           rm .github/workflows/assemble_game_world.yml
