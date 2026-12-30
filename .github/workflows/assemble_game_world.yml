@@ -1,0 +1,27 @@
+name: Assemble game world script
+
+on:
+  push:
+    paths:
+      - ".gw_chunks/**"
+
+permissions:
+  contents: write
+
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble file
+        run: |
+          cat .gw_chunks/gw_1.txt .gw_chunks/gw_2.txt .gw_chunks/gw_3.txt .gw_chunks/gw_4.txt .gw_chunks/gw_5.txt .gw_chunks/gw_6.txt .gw_chunks/gw_7.txt .gw_chunks/gw_8.txt > scripts/environment/game_world.gd
+          rm -rf .gw_chunks
+          rm .github/workflows/assemble_game_world.yml
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "feat: add island world, objectives and dynamic event effects"
+          git push

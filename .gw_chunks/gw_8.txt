@@ -1,0 +1,280 @@
+
+
+# ===========================================================================
+# Objectives, alarm, events
+# ===========================================================================
+
+func _info_count() -> int:
+	var c := 0
+	for k in GameState.discoveries:
+		if String(k).begins_with("info_") and bool(GameState.discoveries[k]):
+			c += 1
+	return c
+
+
+func _resource_count() -> int:
+	var c := 0
+	for id in ItemCatalog.REQUIRED_ITEMS:
+		if bool(GameState.resources_done.get(id, false)):
+			c += 1
+	return c
+
+
+func _installed_count() -> int:
+	if boat == null:
+		return 0
+	var c := 0
+	for id in boat.installed:
+		if bool(boat.installed[id]):
+			c += 1
+	return c
+
+
+func get_objective_text() -> String:
+	match _current_day:
+		1:
+			return "اقرأ ملفين من ملفات السجن (%d/2)" % mini(_info_count(), 2)
+		2:
+			return "اجمع معلومات عن الدوريات (%d/3)" % mini(_info_count(), 3)
+		3:
+			return "اكتشف الميناء وافحص قارب النجاة" if not bool(GameState.discoveries.get("found_boat", false)) else "اكتشفت القارب"
+		4:
+			return "اجمع عنصرين من عناصر الهروب (%d/2)" % mini(_resource_count(), 2)
+		5:
+			return "استكمل عناصر الهروب الأربعة (%d/4)" % mini(_resource_count(), 4)
+		6:
+			return "ثبّت ثلاثة عناصر في القارب (%d/3)" % mini(_installed_count(), 3)
+		7:
+			return "نفّذ الهروب ووصل إلى المنارة"
+	return ""
+
+
+func _objective_met() -> bool:
+	match _current_day:
+		1:
+			return _info_count() >= 2
+		2:
+			return _info_count() >= 3
+		3:
+			return bool(GameState.discoveries.get("found_boat", false))
+		4:
+			return _resource_count() >= 2
+		5:
+			return _resource_count() >= 4
+		6:
+			return _installed_count() >= 3
+	return false
+
+
+func get_team_status_text() -> String:
+	var lines: Array[String] = []
+	var ids: Array = players.keys()
+	ids.sort()
+	for pid in ids:
+		var p: GamePlayer = get_player_by_id(int(pid))
+		if p == null:
+			continue
+		var status := "نشط"
+		if p.downed:
+			status = "مصاب"
+		elif p.hidden:
+			status = "مختبئ"
+		elif p.seated_boat != null:
+			status = "في القارب"
+		var item_text := ""
+		if p.inventory.held_item != "":
+			item_text = " - يحمل %s" % ItemCatalog.display_name(p.inventory.held_item)
+		lines.append("%s: %s%s" % [p.player_name, status, item_text])
+	if boat != null and not boat.all_installed():
+		var missing := boat.missing_items().size()
+		lines.append("القارب يحتاج %d عناصر" % missing)
+	return "\n".join(lines)
+
+
+func build_day_report(_day_number: int) -> String:
+	var lines: Array[String] = []
+	lines.append("سبب الفشل: %s" % (GameState.last_fail_reason if GameState.last_fail_reason != "" else "غير محدد"))
+	lines.append("هدف اليوم: %s" % get_objective_text())
+	lines.append("الملفات المكتشفة: %d" % _info_count())
+	lines.append("عناصر الهروب المجمّعة: %d / 4" % _resource_count())
+	lines.append("العناصر المثبتة على القارب: %d / 4" % _installed_count())
+	lines.append("الأيام المكتملة سابقاً: %d" % _count_completed_days())
+	lines.append("أداء الفريق: %d من %d أفراد ما زالوا واقفين" % [_count_alive(), players.size()])
+	return "\n".join(lines)
+
+
+func build_win_report() -> String:
+	var lines: Array[String] = []
+	lines.append("وصل الفريق إلى البر قرب المنارة في اليوم السابع.")
+	lines.append("الملفات المكتشفة: %d / 4" % _info_count())
+	lines.append("عناصر الهروب المجمّعة: %d / 4" % _resource_count())
+	lines.append("الأيام المكتملة: %d / 7" % _count_completed_days())
+	lines.append("عدد اللاعبين: %d" % players.size())
+	return "\n".join(lines)
+
+
+func _count_completed_days() -> int:
+	var c := 0
+	for i in range(1, GameState.DAYS + 1):
+		if bool(GameState.objectives_done.get("day%d" % i, false)):
+			c += 1
+	return c
+
+
+func _count_alive() -> int:
+	var c := 0
+	for pid in players:
+		var p: GamePlayer = get_player_by_id(int(pid))
+		if p != null and not p.downed:
+			c += 1
+	return c
+
+
+func get_visibility_modifier() -> float:
+	if _fog_event:
+		return 0.62
+	return 1.0
+
+
+func get_light_factor(pos: Vector3) -> float:
+	var best := 0.5
+	for entry in lamps:
+		var light: Light3D = entry["light"]
+		if not is_instance_valid(light) or light.light_energy < 0.2:
+			continue
+		var rng: float = light.omni_range if light is OmniLight3D else (light as SpotLight3D).spot_range
+		var d := light.global_position.distance_to(pos)
+		if d < rng:
+			best = maxf(best, lerpf(1.35, 0.72, clampf(d / rng, 0.0, 1.0)))
+	return best
+
+
+func _process(delta: float) -> void:
+	if campaign == null:
+		return
+	if not NetworkManager.is_host():
+		return
+	# Objective completion during days 1-6.
+	if campaign.running and campaign.intro_time <= 0.0 and _current_day <= 6 and not _ended:
+		if _objective_met() and not _objective_done_guard:
+			_objective_done_guard = true
+			campaign.complete_day()
+	# Alarm level from guard states.
+	_alarm_sync_timer -= delta
+	if _alarm_sync_timer <= 0.0:
+		_alarm_sync_timer = 0.4
+		var level := 0
+		for g in guards:
+			if g != null and is_instance_valid(g):
+				level = maxi(level, g.get_alarm_contribution())
+		if _security_boost > 0.0:
+			level = maxi(level, 2)
+		_host_set_alarm(level)
+
+
+func _host_set_alarm(level: int) -> void:
+	if GameState.alarm_level != level:
+		GameState.set_alarm(level)
+		if NetworkManager.mode != NetworkManager.Mode.SOLO and multiplayer.multiplayer_peer != null:
+			rpc("_rpc_set_alarm", level)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_set_alarm(level: int) -> void:
+	GameState.set_alarm(level)
+	if level >= 3:
+		AudioManager.play("alarm", -6.0)
+
+
+func _on_event_started(event_id: String, title: String, duration: float) -> void:
+	GameState.notify("حدث: %s" % title)
+	AudioManager.play("alarm", -10.0)
+	match event_id:
+		"power_outage":
+			_set_lights_group("yard", 0.15)
+			_set_lights_group("harbor", 0.15)
+			_power_outage = true
+		"blackout_lights":
+			_set_lights_group("prison", 0.4)
+		"fog", "storm":
+			_set_fog(true)
+		"tight_security":
+			_security_boost = duration
+			_apply_guard_scale()
+		"lucky_window":
+			for g in guards:
+				if g != null and is_instance_valid(g) and g._ai_active:
+					g.force_distracted(minf(duration * 0.4, 14.0))
+		"search":
+			if guards.size() > 0:
+				var g0: Guard = guards[0]
+				if g0 != null and g0._ai_active:
+					g0.last_known_pos = Vector3(-59, 0, 0)
+					g0._change_state(Guard.State.INVESTIGATE, 14.0)
+		"patrol_change":
+			for g in guards:
+				if g != null and is_instance_valid(g) and g.waypoints.size() > 1:
+					g.waypoints.reverse()
+					g.waypoint_index = 0
+		"lockdown":
+			_clear_lockdown()
+			var body := _box(Vector3(30, 1.5, -1.5), Vector3(0.5, 3.0, 3.0), Color(0.45, 0.35, 0.12), true, 0.0, 0.6) as StaticBody3D
+			_lockdown_body = body
+		"guard_shift":
+			for g in guards:
+				if g != null and is_instance_valid(g) and g._ai_active:
+					g.state_timer = 0.0
+					g.waypoint_index = (g.waypoint_index + 1) % maxi(1, g.waypoints.size())
+		"false_alarm":
+			_host_set_alarm(3)
+
+
+func _on_event_ended(event_id: String) -> void:
+	match event_id:
+		"power_outage":
+			_power_outage = false
+			_restore_lights()
+		"blackout_lights":
+			_restore_lights()
+		"fog", "storm":
+			if not EventDirector.is_active("fog") and not EventDirector.is_active("storm"):
+				_set_fog(false)
+		"tight_security":
+			_security_boost = 0.0
+			_apply_guard_scale()
+		"lockdown":
+			_clear_lockdown()
+
+
+func _apply_guard_scale() -> void:
+	for g in guards:
+		if g != null and is_instance_valid(g):
+			g.day_scale = (0.55 + 0.08 * float(_current_day - 1)) * (1.35 if _security_boost > 0.0 else 1.0)
+
+
+func _set_lights_group(group: String, energy_factor: float) -> void:
+	for entry in lamps:
+		if String(entry["group"]) != group:
+			continue
+		var light: Light3D = entry["light"]
+		if is_instance_valid(light):
+			light.light_energy = float(entry["energy"]) * energy_factor
+
+
+func _restore_lights() -> void:
+	for entry in lamps:
+		var light: Light3D = entry["light"]
+		if is_instance_valid(light):
+			light.light_energy = float(entry["energy"])
+
+
+func _set_fog(active: bool) -> void:
+	_fog_event = active
+	if _world_env != null and _world_env.environment != null:
+		_world_env.environment.fog_density = 0.045 if active else _fog_base
+
+
+func _clear_lockdown() -> void:
+	if _lockdown_body != null and is_instance_valid(_lockdown_body):
+		_lockdown_body.queue_free()
+	_lockdown_body = null
