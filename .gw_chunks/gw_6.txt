@@ -1,0 +1,157 @@
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_request_pickup(pid: int, item_id: String, dropped: bool) -> void:
+	if not multiplayer.is_server():
+		return
+	if multiplayer.get_remote_sender_id() != pid:
+		return
+	_host_pickup(pid, item_id, dropped)
+
+
+func _host_pickup(pid: int, item_id: String, dropped: bool) -> void:
+	if not dropped and bool(GameState.resources_done.get(item_id, false)):
+		return
+	if not dropped:
+		GameState.resources_done[item_id] = true
+		SaveSystem.save_campaign(GameState.persistent_snapshot())
+	if NetworkManager.mode == NetworkManager.Mode.SOLO or multiplayer.multiplayer_peer == null:
+		_apply_pickup(item_id, pid)
+	else:
+		rpc("_rpc_apply_pickup", item_id, pid)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_apply_pickup(item_id: String, pid: int) -> void:
+	_apply_pickup(item_id, pid)
+
+
+func _apply_pickup(item_id: String, pid: int) -> void:
+	# Remove the pickup node (prefer the registered one, otherwise any dropped node).
+	var target: Node3D = null
+	if item_nodes.has(item_id) and is_instance_valid(item_nodes[item_id]):
+		target = item_nodes[item_id]
+		item_nodes.erase(item_id)
+	else:
+		for c in get_children():
+			if c is Node3D and c.name.begins_with("Item_%s_" % item_id):
+				target = c
+				break
+	var player: GamePlayer = get_player_by_id(pid)
+	if target != null and is_instance_valid(target):
+		target.queue_free()
+	if player != null and player.is_local:
+		player.pickup_item(item_id)
+
+
+func on_use_item(player: GamePlayer, item_id: String) -> void:
+	if boat != null and player.global_position.distance_to(boat.global_position) < 7.0:
+		_install_on_boat(player, item_id)
+		return
+	var def: Dictionary = ItemCatalog.ITEMS.get(item_id, {})
+	GameState.notify("%s: %s" % [ItemCatalog.display_name(item_id), String(def.get("description", ""))])
+
+
+func _on_boat_interact(player: GamePlayer) -> void:
+	if boat == null:
+		return
+	if player.inventory.held_item != "" and boat.missing_items().has(player.inventory.held_item):
+		_install_on_boat(player, player.inventory.held_item)
+		return
+	if not bool(GameState.discoveries.get("found_boat", false)):
+		_discover("found_boat", "قارب النجاة RHIB في الميناء")
+	if boat.all_installed():
+		boat.request_board(player)
+		return
+	var missing_names: Array[String] = []
+	for id in boat.missing_items():
+		missing_names.append(ItemCatalog.display_name(id))
+	GameState.notify("القارب يحتاج: %s" % "، ".join(missing_names))
+
+
+func _install_on_boat(player: GamePlayer, item_id: String) -> void:
+	if player == null or not boat.missing_items().has(item_id):
+		return
+	if player.inventory.held_item != item_id:
+		GameState.notify("أنت لا تحمل: %s" % ItemCatalog.display_name(item_id))
+		return
+	if NetworkManager.mode == NetworkManager.Mode.CLIENT:
+		rpc_id(1, "_rpc_request_install", player.player_id, item_id)
+	elif NetworkManager.is_host():
+		_host_install(player.player_id, item_id)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_request_install(pid: int, item_id: String) -> void:
+	if not multiplayer.is_server():
+		return
+	if multiplayer.get_remote_sender_id() != pid:
+		return
+	_host_install(pid, item_id)
+
+
+func _host_install(pid: int, item_id: String) -> void:
+	var player: GamePlayer = get_player_by_id(pid)
+	if player == null or player.inventory.held_item != item_id:
+		return
+	if not boat.install_item(item_id):
+		return
+	if NetworkManager.mode == NetworkManager.Mode.SOLO or multiplayer.multiplayer_peer == null:
+		_apply_install(item_id, pid)
+	else:
+		rpc("_rpc_apply_install", item_id, pid)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_apply_install(item_id: String, pid: int) -> void:
+	_apply_install(item_id, pid)
+
+
+func _apply_install(item_id: String, pid: int) -> void:
+	var player: GamePlayer = get_player_by_id(pid)
+	if player != null and player.is_local:
+		player.inventory.drop()
+		player._update_hand_mesh()
+		player.inventory_changed.emit()
+	AudioManager.play("door")
+	if pid == NetworkManager.local_id():
+		GameState.notify("ثُبّت %s على القارب." % ItemCatalog.display_name(item_id))
+
+
+func _on_door_interact(door_id: String, _player: GamePlayer) -> void:
+	if not doors.has(door_id):
+		return
+	var new_open := not bool(doors[door_id]["open"])
+	if NetworkManager.mode == NetworkManager.Mode.CLIENT:
+		rpc_id(1, "_rpc_request_door", door_id, new_open)
+	elif NetworkManager.is_host():
+		if NetworkManager.mode == NetworkManager.Mode.SOLO or multiplayer.multiplayer_peer == null:
+			_apply_door(door_id, new_open)
+		else:
+			rpc("_rpc_apply_door", door_id, new_open)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_request_door(door_id: String, open: bool) -> void:
+	if multiplayer.is_server():
+		rpc("_rpc_apply_door", door_id, open)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_apply_door(door_id: String, open: bool) -> void:
+	_apply_door(door_id, open)
+
+
+func _apply_door(door_id: String, open: bool) -> void:
+	if not doors.has(door_id):
+		return
+	var d: Dictionary = doors[door_id]
+	if bool(d["open"]) == open:
+		return
+	d["open"] = open
+	var body: StaticBody3D = d["body"]
+	var base: Vector3 = d["base_pos"]
+	var target := base + Vector3(0, 2.55, 0) if open else base
+	var tween := create_tween()
+	tween.tween_property(body, "position", target, 0.6)
+	AudioManager.play("door")
