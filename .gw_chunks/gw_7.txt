@@ -1,0 +1,219 @@
+
+
+func _on_discover_interact(info_id: String, _title: String) -> void:
+	if NetworkManager.mode == NetworkManager.Mode.CLIENT:
+		rpc_id(1, "_rpc_request_discover", info_id)
+	elif NetworkManager.is_host():
+		_host_discover(info_id)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_request_discover(info_id: String) -> void:
+	if multiplayer.is_server():
+		_host_discover(info_id)
+
+
+func _host_discover(info_id: String) -> void:
+	if not INFO_FILES.has(info_id):
+		return
+	if bool(GameState.discoveries.get(info_id, false)):
+		return
+	if NetworkManager.mode == NetworkManager.Mode.SOLO or multiplayer.multiplayer_peer == null:
+		_apply_discover(info_id)
+	else:
+		rpc("_rpc_apply_discover", info_id)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_apply_discover(info_id: String) -> void:
+	_apply_discover(info_id)
+
+
+func _apply_discover(info_id: String) -> void:
+	if bool(GameState.discoveries.get(info_id, false)):
+		return
+	GameState.discoveries[info_id] = true
+	SaveSystem.save_campaign(GameState.persistent_snapshot())
+	AudioManager.play("pickup")
+	if INFO_FILES.has(info_id):
+		GameState.notify("اكتشفت: %s" % String(INFO_FILES[info_id]["title"]))
+
+
+func _discover(id: String, title: String) -> void:
+	if NetworkManager.mode == NetworkManager.Mode.CLIENT:
+		rpc_id(1, "_rpc_request_discover", id)
+	elif NetworkManager.is_host():
+		_host_discover_generic(id, title)
+
+
+func _host_discover_generic(id: String, title: String) -> void:
+	if bool(GameState.discoveries.get(id, false)):
+		return
+	if NetworkManager.mode == NetworkManager.Mode.SOLO or multiplayer.multiplayer_peer == null:
+		_apply_discover_generic(id, title)
+	else:
+		rpc("_rpc_apply_discover_generic", id, title)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_apply_discover_generic(id: String, title: String) -> void:
+	_apply_discover_generic(id, title)
+
+
+func _apply_discover_generic(id: String, title: String) -> void:
+	if bool(GameState.discoveries.get(id, false)):
+		return
+	GameState.discoveries[id] = true
+	SaveSystem.save_campaign(GameState.persistent_snapshot())
+	GameState.notify("اكتشفت: %s" % title)
+
+
+# ===========================================================================
+# Gameplay callbacks
+# ===========================================================================
+
+func get_player_by_id(pid: int) -> GamePlayer:
+	if players.has(pid):
+		var p = players[pid]
+		if p != null and is_instance_valid(p):
+			return p
+	return null
+
+
+func emit_noise(pos: Vector3, radius: float, source: GamePlayer) -> void:
+	if radius <= 2.0 and (source == null or source.crouching):
+		return
+	if NetworkManager.is_host():
+		for g in guards:
+			if g != null and is_instance_valid(g):
+				g.hear_noise(pos, radius)
+	elif NetworkManager.mode == NetworkManager.Mode.CLIENT:
+		rpc_id(1, "_rpc_noise", pos, radius)
+
+
+@rpc("any_peer", "call_remote", "unreliable")
+func _rpc_noise(pos: Vector3, radius: float) -> void:
+	if not multiplayer.is_server():
+		return
+	for g in guards:
+		if g != null and is_instance_valid(g):
+			g.hear_noise(pos, radius)
+
+
+func on_player_caught(player: GamePlayer, _guard: Guard) -> void:
+	if not NetworkManager.is_host():
+		return
+	if player == null or player.downed:
+		return
+	player.set_downed_rpc("أمسك بك أحد الحراس")
+	_check_team_down()
+
+
+func on_player_bleedout(player: GamePlayer) -> void:
+	if not NetworkManager.is_host():
+		return
+	if player == null:
+		return
+	# A teammate still standing gets a last-second save; otherwise the day fails.
+	var alive_other := false
+	for pid in players:
+		var p: GamePlayer = players[pid]
+		if p != null and p != player and not p.downed:
+			alive_other = true
+			break
+	if alive_other:
+		player.global_position = SPAWN_POINTS[0]
+		player._target_pos = SPAWN_POINTS[0]
+		player.rpc("_rpc_revived")
+		GameState.notify("%s أُنقذ في اللحظة الأخيرة." % player.player_name)
+	else:
+		campaign.fail_day("أُسر الفريق بالكامل أو أصيب جميع أفراده.")
+
+
+func _check_team_down() -> void:
+	if not NetworkManager.is_host():
+		return
+	if not campaign.running:
+		return
+	var any_alive := false
+	for pid in players:
+		var p: GamePlayer = players[pid]
+		if p != null and is_instance_valid(p) and not p.downed:
+			any_alive = true
+			break
+	if not any_alive:
+		campaign.fail_day("أُسر الفريق بالكامل.")
+
+
+func spawn_dropped_item(item_id: String, pos: Vector3) -> void:
+	pos.y = maxf(0.45, pos.y - 0.6)
+	if NetworkManager.mode == NetworkManager.Mode.CLIENT:
+		rpc_id(1, "_rpc_request_drop_spawn", item_id, pos)
+	elif NetworkManager.is_host():
+		_host_spawn_dropped(item_id, pos)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_request_drop_spawn(item_id: String, pos: Vector3) -> void:
+	if multiplayer.is_server():
+		_host_spawn_dropped(item_id, pos)
+
+
+func _host_spawn_dropped(item_id: String, pos: Vector3) -> void:
+	if NetworkManager.mode == NetworkManager.Mode.SOLO or multiplayer.multiplayer_peer == null:
+		_create_item_node(item_id, pos, true)
+	else:
+		rpc("_rpc_spawn_dropped", item_id, pos)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_spawn_dropped(item_id: String, pos: Vector3) -> void:
+	_create_item_node(item_id, pos, true)
+
+
+func on_boat_reached_landing() -> void:
+	if not NetworkManager.is_host():
+		return
+	if _current_day == 7 and campaign.running:
+		AudioManager.play("win")
+		GameState.notify("وصلتم إلى البر قرب المنارة! نجح الهروب.")
+		campaign.complete_day()
+
+
+func on_boat_sunk() -> void:
+	if not NetworkManager.is_host():
+		return
+	if _current_day == 7 and campaign.running:
+		campaign.fail_day("غرق القارب قبل الوصول إلى المنارة.")
+
+
+func get_boat_exit_position(from: Vector3) -> Vector3:
+	if from.distance_to(DOCK_POS) < 16.0:
+		return Vector3(54.5, 0.3, 0.0)
+	if from.distance_to(LANDING_DOCK) < 20.0:
+		return LANDING_DOCK
+	# Generic exit on the nearest side (kept above water when possible).
+	var side := from + Vector3(0, 0, 2.6)
+	side.y = maxf(side.y, 0.3)
+	return side
+
+
+func leave_to_menu() -> void:
+	_cleanup()
+	NetworkManager.leave_game()
+	get_tree().change_scene_to_file("res://scenes/main_menu/main_menu.tscn")
+
+
+func _cleanup() -> void:
+	_ended = true
+	EventDirector.stop()
+	GameState.game_world = null
+	GameState.session_active = false
+	GameState.local_player = null
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _on_server_closed() -> void:
+	_cleanup()
+	get_tree().change_scene_to_file("res://scenes/main_menu/main_menu.tscn")
