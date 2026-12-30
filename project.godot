@@ -1,0 +1,47 @@
+; Engine configuration file.
+; Zero Hour: Execution Island — ساعة الصفر: جزيرة الإعدام
+config_version=5
+
+[application]
+
+config/name="Zero Hour: Execution Island"
+config/description="ساعة الصفر: جزيرة الإعدام — لعبة هروب وتعاون ثلاثية الأبعاد لأربعة لاعبين عبر الشبكة المحلية."
+run/main_scene="res://scenes/main_menu/main_menu.tscn"
+config/features=PackedStringArray("4.3", "Mobile")
+config/icon="res://assets/icons/icon.svg"
+boot_splash/bg_color=Color(0.02, 0.03, 0.05, 1)
+boot_splash/show_image=false
+config/quit_on_go_back=false
+
+[autoload]
+
+GameState="*res://systems/game_state/game_state.gd"
+SaveSystem="*res://systems/save/save_system.gd"
+NetworkManager="*res://systems/network/network_manager.gd"
+AudioManager="*res://systems/audio/audio_manager.gd"
+EventDirector="*res://systems/event_director/event_director.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/handheld/orientation=0
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[gui]
+
+theme/custom_font="res://assets/fonts/NotoSansArabic.ttf"
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=true
+pointing/emulate_mouse_from_touch=true
+
+[rendering]
+
+renderer/rendering_method="mobile"
+renderer/rendering_method.mobile="mobile"
+textures/vram_compression/import_etc2_astc=true
+environment/defaults/default_clear_color=Color(0.02, 0.03, 0.05, 1)
+anti_aliasing/quality/msaa_3d=0

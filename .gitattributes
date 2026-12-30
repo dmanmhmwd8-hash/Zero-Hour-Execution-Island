@@ -1,0 +1,21 @@
+* text=auto eol=lf
+
+*.gd text
+*.tscn text
+*.tres text
+*.cfg text
+*.godot text
+
+*.png binary
+*.jpg binary
+*.webp binary
+*.ogg binary
+*.wav binary
+*.mp3 binary
+*.glb binary
+*.ttf binary
+
+*.apk binary
+
+# Godot scene files keep their own format
+*.tscn merge=union
