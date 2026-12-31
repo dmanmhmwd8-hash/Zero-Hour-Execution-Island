@@ -12,8 +12,12 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -36,27 +40,83 @@ jobs:
             yes | "$SDKM" "platform-tools" "build-tools;34.0.0" "platforms;android-34" > /tmp/sdk.log 2>&1 || true
           fi
           ls "$ANDROID_HOME/build-tools" "$ANDROID_HOME/platforms" || true
-      - name: Keystore and editor settings
+      - name: Install asset generator dependencies
+        run: python -m pip install --quiet numpy pillow soundfile
+      - name: Generate HD asset pack
+        env:
+          ZH_HD_TARGET_MB: "660"
+          ZH_HD_MAX_MB: "760"
         run: |
           set -e
-          keytool -keyalg RSA -genkeypair -alias androiddebugkey -keypass android -keystore /tmp/debug.keystore -storepass android -dname "CN=Android Debug,O=Android,C=US" -validity 9999 -deststoretype pkcs12
-          mkdir -p "$HOME/.config/godot"
-          printf '%s\n' '[gd_resource type="EditorSettings" format=3]' '' '[resource]' "export/android/java_sdk_path = \"$JAVA_HOME\"" "export/android/android_sdk_path = \"$ANDROID_HOME\"" 'export/android/debug_keystore = "/tmp/debug.keystore"' 'export/android/debug_keystore_user = "androiddebugkey"' 'export/android/debug_keystore_pass = "android"' > "$HOME/.config/godot/editor_settings-4.3.tres"
-          cat "$HOME/.config/godot/editor_settings-4.3.tres"
-      - name: Export APK
+          python tools/generate_hd_assets.py
+          du -sh assets/hd
+          find assets/hd -type f -not -name '*.import' | wc -l
+      - name: Import, tests and HD asset check
         run: |
           set -e
           GODOT=/tmp/godot/Godot_v4.3-stable_linux.x86_64
           chmod +x "$GODOT"
-          "$GODOT" --headless --path . --import > /tmp/import.log 2>&1 || true
+          timeout 900 "$GODOT" --headless --path . --import > /tmp/import.log 2>&1 || true
+          if grep -qE "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/import.log; then
+            grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/import.log
+            exit 1
+          fi
+          "$GODOT" --headless --path . res://tests/test_runner.tscn 2>&1 | tee /tmp/tests.log
+          grep -qE "TESTS: [0-9]+ passed, 0 failed" /tmp/tests.log
+          "$GODOT" --headless --path . res://tests/hd_assets_check.tscn 2>&1 | tee /tmp/hdcheck.log
+          grep -q "HD CHECK PASSED" /tmp/hdcheck.log
+          "$GODOT" --headless --path . --quit-after 120 > /tmp/boot.log 2>&1
+          if grep -qE "SCRIPT ERROR|Parse Error" /tmp/boot.log; then grep -E "SCRIPT ERROR|Parse Error" /tmp/boot.log; exit 1; fi
+      - name: Keystore and editor settings
+        run: |
+          set -e
+          keytool -keyalg RSA -genkeypair -alias androiddebugkey -keypass android -keystore /tmp/debug.keystore -storepass android -dname "CN=Android Debug,O=Android,C=US" -validity 9999 -deststoretype pkcs12
+          keytool -keyalg RSA -genkeypair -alias zerohour -keypass zerohourrelease -keystore /tmp/release.keystore -storepass zerohourrelease -dname "CN=Zero Hour Release,O=Zero Hour,C=US" -validity 9999 -deststoretype pkcs12
+          mkdir -p "$HOME/.config/godot"
+          printf '%s\n' '[gd_resource type="EditorSettings" format=3]' '' '[resource]' "export/android/java_sdk_path = \"$JAVA_HOME\"" "export/android/android_sdk_path = \"$ANDROID_HOME\"" 'export/android/debug_keystore = "/tmp/debug.keystore"' 'export/android/debug_keystore_user = "androiddebugkey"' 'export/android/debug_keystore_pass = "android"' > "$HOME/.config/godot/editor_settings-4.3.tres"
+          cat "$HOME/.config/godot/editor_settings-4.3.tres"
+      - name: Export release APK
+        run: |
+          set -e
+          GODOT=/tmp/godot/Godot_v4.3-stable_linux.x86_64
+          chmod +x "$GODOT"
+          # Release signing is injected only for this CI run and never committed.
+          python3 - <<'PY'
+          p = "export_presets.cfg"
+          s = open(p).read()
+          marker = "[preset.0.options]\n"
+          extra = 'keystore/release="/tmp/release.keystore"\nkeystore/release_user="zerohour"\nkeystore/release_password="zerohourrelease"\n'
+          assert marker in s
+          if "keystore/release=" not in s:
+              s = s.replace(marker, marker + extra, 1)
+          open(p, "w").write(s)
+          PY
           mkdir -p build
-          "$GODOT" --headless --path . --export-debug "Android" build/ZeroHourExecutionIsland.apk > /tmp/export.log 2>&1 || { tail -60 /tmp/export.log; exit 1; }
+          timeout 1500 "$GODOT" --headless --path . --export-release "Android" build/ZeroHourExecutionIsland.apk > /tmp/export.log 2>&1 || { tail -80 /tmp/export.log; exit 1; }
           ls -l build/ZeroHourExecutionIsland.apk
           sha256sum build/ZeroHourExecutionIsland.apk
-      - name: Attach APK to release
+      - name: Verify APK signature, package and size
+        run: |
+          set -e
+          APK=build/ZeroHourExecutionIsland.apk
+          BT="$ANDROID_HOME/build-tools/34.0.0"
+          "$BT/apksigner" verify --verbose --print-certs "$APK"
+          "$BT/aapt2" dump badging "$APK" | grep -E "^package:|^application-label:|^launchable-activity:|^native-code:" || true
+          unzip -l "$APK" | sort -n | tail -6
+          SIZE=$(stat -c%s "$APK")
+          echo "APK_SIZE_BYTES=$SIZE"
+          echo "APK_SIZE_MB=$((SIZE / 1000000))"
+          if [ "$SIZE" -lt 400000000 ] || [ "$SIZE" -gt 800000000 ]; then
+            echo "APK size is outside the required 400-800 MB range"
+            exit 1
+          fi
+      - name: Create release and attach APK
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          gh release upload v0.1.0-alpha build/ZeroHourExecutionIsland.apk --clobber --repo "$GITHUB_REPOSITORY"
-          gh release view v0.1.0-alpha --repo "$GITHUB_REPOSITORY" --json assets
+          gh release view v1.0.0 --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 || \
+            gh release create v1.0.0 --repo "$GITHUB_REPOSITORY" --target main \
+              --title "Zero Hour: Execution Island — v1.0.0" --notes-file RELEASE_NOTES.md
+          gh release upload v1.0.0 build/ZeroHourExecutionIsland.apk --clobber --repo "$GITHUB_REPOSITORY"
+          gh release view v1.0.0 --repo "$GITHUB_REPOSITORY" --json tagName,assets,url
