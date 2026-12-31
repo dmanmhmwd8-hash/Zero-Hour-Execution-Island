@@ -1,0 +1,22 @@
+{
+ "encoding": "gzip+base64",
+ "target": "v1_changes.patch",
+ "sha256": "1455020a3204a92431af4e15e85ca1b040f9904c8b042f9e3e4aa1afd3047271",
+ "chunks": [
+  "c01.txt",
+  "c02.txt",
+  "c03.txt",
+  "c04.txt",
+  "c05.txt",
+  "c06.txt",
+  "c07.txt",
+  "c08.txt",
+  "c09.txt",
+  "c10.txt",
+  "c11.txt",
+  "c12.txt",
+  "c13.txt",
+  "c14.txt",
+  "c15.txt"
+ ]
+}
