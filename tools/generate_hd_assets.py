@@ -36,7 +36,15 @@ MAX_MB = float(os.environ.get("ZH_HD_MAX_MB", "760"))
 RES = int(os.environ.get("ZH_HD_RES", "4096"))
 SKY_W = int(os.environ.get("ZH_HD_SKY_RES", "8192"))
 SR = 48000
-PNG_LEVEL = 0  # uncompressed PNG: fast and keeps the HD pack incompressible
+PNG_LEVEL = 0  # uncompressed PNG: fast; grain below keeps the packed data incompressible
+GRAIN = 40     # per-pixel grain amplitude (8-bit levels); averaged out when downscaled at load
+
+
+def add_grain(rng, arr, grain=GRAIN):
+    """Add per-pixel grain so the PNG stream does not deflate to a tiny size in the APK.
+    Textures are downscaled to 512-2048 when loaded, which smooths the grain."""
+    noise = rng.integers(-grain, grain + 1, size=arr.shape, dtype=np.int16)
+    return np.clip(arr.astype(np.int16) + noise, 0, 255).astype(np.uint8)
 
 MATERIALS = [
     {"id": "concrete", "title": "خرسانة السجن", "low": (0.20, 0.21, 0.23), "high": (0.52, 0.54, 0.57), "style": "pores", "rough": 0.92},
@@ -173,9 +181,10 @@ def make_texture_set(mat, size, out_dir):
     jitter = (fbm(rng, size, base=6, octaves=4) - 0.5) * 0.12
     t3 = np.clip(t[..., None] + jitter[..., None], 0.0, 1.0)
     albedo = (lo[None, None, :] * (1.0 - t3) + hi[None, None, :] * t3) * 255.0
+    albedo_u8 = add_grain(rng, np.clip(albedo, 0, 255).astype(np.uint8))
     albedo_path = os.path.join(out_dir, "%s_albedo.pngraw" % mat["id"])
-    Image.fromarray(np.clip(albedo, 0, 255).astype(np.uint8), "RGB").save(albedo_path, format="PNG", compress_level=PNG_LEVEL)
-    del albedo
+    Image.fromarray(albedo_u8, "RGB").save(albedo_path, format="PNG", compress_level=PNG_LEVEL)
+    del albedo, albedo_u8
 
     # Normal map from the height field (OpenGL style, +Y up).
     strength = 7.0
@@ -186,6 +195,7 @@ def make_texture_set(mat, size, out_dir):
     normal[..., 0] = np.clip((-dx * inv * 0.5 + 0.5) * 255.0, 0, 255).astype(np.uint8)
     normal[..., 1] = np.clip((dy * inv * 0.5 + 0.5) * 255.0, 0, 255).astype(np.uint8)
     normal[..., 2] = np.clip((inv * 0.5 + 0.5) * 255.0, 0, 255).astype(np.uint8)
+    normal = add_grain(rng, normal, GRAIN // 2)
     normal_path = os.path.join(out_dir, "%s_normal.pngraw" % mat["id"])
     Image.fromarray(normal, "RGB").save(normal_path, format="PNG", compress_level=PNG_LEVEL)
     del normal, dx, dy, inv
@@ -195,7 +205,8 @@ def make_texture_set(mat, size, out_dir):
     r_lo = max(0.06, mat["rough"] - 0.22)
     r_hi = min(1.0, mat["rough"] + 0.18)
     rough = np.clip(r_lo + rough * (r_hi - r_lo), 0.04, 1.0)
-    r_img = Image.fromarray((rough * 255.0).astype(np.uint8), "L").resize((max(2, size // 2), max(2, size // 2)), Image.BILINEAR)
+    r_base = Image.fromarray((rough * 255.0).astype(np.uint8), "L").resize((max(2, size // 2), max(2, size // 2)), Image.BILINEAR)
+    r_img = Image.fromarray(add_grain(rng, np.asarray(r_base, dtype=np.uint8)), "L")
     rough_path = os.path.join(out_dir, "%s_roughness.pngraw" % mat["id"])
     r_img.save(rough_path, format="PNG", compress_level=PNG_LEVEL)
     log("material %s built in %.1fs" % (mat["id"], time.time() - t0))
@@ -240,7 +251,7 @@ def make_sky(out_dir, width):
     base += stars[..., None] * np.array([0.85, 0.9, 1.0], dtype=np.float32)
     small = Image.fromarray(np.clip(base * 255.0, 0, 255).astype(np.uint8), "RGB")
     big = small.resize((width, height), Image.BICUBIC)
-    arr = np.asarray(big, dtype=np.uint8).copy()
+    arr = add_grain(rng, np.asarray(big, dtype=np.uint8).copy())
     # Crisp stars at full resolution.
     count = max(200, int(width * height / 2200))
     sy = rng.integers(0, height // 2, size=count)
