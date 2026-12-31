@@ -1,34 +1,46 @@
-run_id: 52969858644
-commit: 01964d7161d9bcc09aabc8d5bd069c3b327978a1
+run_id: 52988745388
+commit: 12b0c2037615e89c9693c3301e54015e46b42fa7
 --- /tmp/size.log
-APK_SIZE_BYTES=470675922
-APK_SIZE_MB=470
+APK_SIZE_BYTES=694228974
+APK_SIZE_MB=694
 --- /tmp/sha.log
-1c6bb6c6b0aba55785933bb223a8a12e3dce3d31cf7c51cd582690377615bce2  build/ZeroHourExecutionIsland.apk
+5a229b04d0d53cc754ca4ea55f4b886b3d64e30c68d56ab9e4a8f251f84a348a  build/ZeroHourExecutionIsland.apk
 --- /tmp/badging.log
-package: name='com.zerohour.executionisland' versionCode='2' versionName='1.0.0' platformBuildVersionName='14' platformBuildVersionCode='34' compileSdkVersion='34' compileSdkVersionCodename='14'
+package: name='com.zerohour.executionisland' versionCode='3' versionName='1.1.0' platformBuildVersionName='14' platformBuildVersionCode='34' compileSdkVersion='34' compileSdkVersionCodename='14'
 application-label:'ساعة الصفر: جزيرة الإعدام'
 launchable-activity: name='com.godot.game.GodotApp'  label='ساعة الصفر: جزيرة الإعدام' icon=''
 native-code: 'arm64-v8a'
 --- /tmp/export_diag.log
 raw files: 16
 apk pngraw: 13
-apk assets entries: 107
-probe pck size: 535107888
-probe pngraw: 15
+apk assets entries: 402
+probe pck size: 758761008
+probe pngraw: 14
 --- /tmp/zip.log
- 50351853  2026-12-31 13:07   assets/assets/hd/textures/wet_stone_normal.pngraw
- 50351853  2026-12-31 13:07   assets/assets/hd/textures/wood_plank_albedo.pngraw
- 50351853  2026-12-31 13:07   assets/assets/hd/textures/wood_plank_normal.pngraw
- 60050568  2026-12-31 13:07   lib/arm64-v8a/libgodot_android.so
-100697227  2026-12-31 13:07   assets/assets/hd/sky/night_sky.pngraw
-607535052                     187 files
+ 50351853  2026-12-31 15:17   assets/assets/hd/textures/wet_stone_normal.pngraw
+ 50351853  2026-12-31 15:17   assets/assets/hd/textures/wood_plank_albedo.pngraw
+ 50351853  2026-12-31 15:17   assets/assets/hd/textures/wood_plank_normal.pngraw
+ 60050568  2026-12-31 15:17   lib/arm64-v8a/libgodot_android.so
+100697227  2026-12-31 15:17   assets/assets/hd/sky/night_sky.pngraw
+831243022                     482 files
+--- /tmp/real_pkg.log
+APK real raw entries: 29
+probe pack real tokens: 5/5
 --- tests
-TESTS: 119 passed, 0 failed
+TESTS: 137 passed, 0 failed
 --- hdcheck
-HD CHECK: available=true summary=حزمة HD v1.0.0: 4 خامة، 8 مقطع موسيقى، 5 صوت بيئة
+HD CHECK: available=true summary=حزمة HD v1.0.0: 4 خامة، 8 مقطع موسيقى، 5 صوت بيئة + أصول حقيقية CC0: 26 مجسماً، 8 خامة، 4 خلفية، 2 شخصية
 HD CHECK: materials=4 music=8 ambience=5 albedo=true normal=true sky=true music_stream=true ambient_stream=true
 HD CHECK PASSED
+--- realcheck
+REAL CHECK: models=26 ok=26 failed=[]
+REAL CHECK: characters=2 failed=[]
+REAL CHECK: textures=8 failed=[]
+REAL CHECK: ui=4 failed=[]
+REAL CHECK: world models=21 instances=73 characters_real=true usage={ "rock_cluster": 6, "rock_coast": 8, "crate_military": 2, "barrel_metal": 1, "crate_wood": 5, "crate_old": 1, "crate_army": 2, "barrels_wood": 3, "lantern": 10, "lifebuoy": 1, "rock_boulder": 6, "dry_tree": 4, "dead_tree": 2, "tree_stump": 2, "shrub": 6, "fern": 4, "grass_tuft": 6, "boat": 1, "bolt_cutters": 1, "jerrycan": 1, "life_jacket": 1 }
+REAL CHECK PASSED
+--- real du
+168M	assets/real
 --- import errors
 0
 --- boot errors
