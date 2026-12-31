@@ -1,0 +1,43 @@
+name: Assemble v1 files
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Rebuild files from compressed patch
+        run: |
+          set -e
+          python3 - <<'PY'
+          import base64, gzip, hashlib, json, os
+          root = ".v1_chunks"
+          manifest = json.load(open(os.path.join(root, "manifest.json"), encoding="utf-8"))
+          b64 = "".join(open(os.path.join(root, name), encoding="utf-8").read().strip() for name in manifest["chunks"])
+          raw = gzip.decompress(base64.b64decode(b64))
+          digest = hashlib.sha256(raw).hexdigest()
+          if digest != manifest["sha256"]:
+              raise SystemExit("patch hash mismatch: %s" % digest)
+          open("/tmp/v1_changes.patch", "wb").write(raw)
+          print("patch bytes:", len(raw))
+          PY
+          git apply --whitespace=nowarn /tmp/v1_changes.patch
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "feat: v1.0.0 systems, HD asset pipeline and release workflow"
+          git push
+      - name: Clean up staging chunks
+        run: |
+          set -e
+          git rm -r -q .v1_chunks
+          git rm -q .github/workflows/assemble_v1.yml
+          git commit -m "chore: remove v1 staging chunks and assemble helper"
+          git push
