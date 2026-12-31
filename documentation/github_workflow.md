@@ -8,29 +8,29 @@
 
 ## قواعد الرفع
 - `.godot/` والملفات المؤقتة ومفاتيح التوقيع والأسرار مستثناة عبر `.gitignore`.
-- ملفات APK لا تُضاف إلى Git؛ تُرفق في GitHub Releases.
+- `assets/hd/` مستثنى من Git؛ يُولَّد داخل GitHub Actions وقت البناء.
+- ملفات APK لا تُضاف إلى Git؛ تُرفق في GitHub Releases (حد الأصل 2 جيجابايت).
 - ملفات المصدر والمشاهد والموارد المطلوبة للتشغيل تبقى متتبعة.
+- لا يُحفظ أي مفتاح توقيع في المستودع؛ مفتاح الإصدار يُنشأ مؤقتاً داخل بيئة CI.
 
 ## رسائل Commit المتبعة
-- `chore: initialize Godot project`
-- `feat: add Android touch controls`
-- `feat: implement LAN multiplayer`
-- `feat: add campaign day system`
-- `feat: implement prison gameplay`
-- `feat: add harbor escape sequence`
-- `fix: synchronize multiplayer interactions`
-- `perf: optimize Android rendering`
-- `build: prepare Android APK`
-- `docs: ...` / `test: ...`
+- `feat: ...` / `fix: ...` / `docs: ...` / `test: ...` / `ci: ...` / `chore: ...` / `refactor: ...` / `perf: ...`
 
 ## دورة التطوير لكل مرحلة
 1. تعديل الملفات المطلوبة فقط.
-2. تشغيل الفحوص: تحميل المشروع في Godot (`--import`) ثم اختبارات المنطق (`tests/test_runner.tscn`).
+2. تشغيل الفحوص: تحميل المشروع في Godot (`--import`) ثم اختبارات المنطق (`tests/test_runner.tscn`) وفحص HD عند وجود الحزمة.
 3. إصلاح الأخطاء قبل الرفع.
 4. Commit برسالة واضحة.
 5. Push إلى `origin main`.
 6. تحديث `CHANGELOG.md` عند وجود تغيير مهم.
 
+## بناء الإصدار (v1.0.0)
+- `.github/workflows/build_apk.yml` يعمل بـ `workflow_dispatch` أو الدفع إلى `.ci_build/**`.
+- الخطوات: توليد حزمة HD (530/620 ميجابايت) → استيراد → 119 اختباراً → فحص HD → إقلاع تجريبي → إنشاء مفتاح إصدار مؤقت وحقنه → `--export-release` → تحقق `apksigner`/`aapt2`/الحجم (400–800 ميجابايت) → نشر `build_info.txt` → إنشاء Release `v1.0.0` ورفع APK.
+- ملاحظة: رمز `GITHUB_TOKEN` داخل Actions لا يملك صلاحية تعديل ملفات `.github/workflows`؛ لذلك تُرفع تغييرات سير العمل عبر واجهة GitHub مباشرة.
+- مرجع النتائج: `build_info.txt` في جذر المستودع، وسجل التشغيل `52969858644`.
+
 ## الإصدارات
-- إنشاء Release مثل `v0.1.0-alpha` مع ملاحظات الإصدار والمشكلات المعروفة والأجهزة المختبرة.
-- لا يُنشر إصدار مستقر قبل اختباره على جهاز Android حقيقي.
+- الإصدار الحالي: `v1.0.0` مع أصل `ZeroHourExecutionIsland.apk` (470.7 ميجابايت).
+- الإصدار السابق: `v0.1.0-alpha` (24.4 ميجابايت، APK تجريبي موقّع بمفتاح Debug).
+- لا يُوصف الإصدار بأنه مُختبر على جهاز Android حقيقي حتى يتم ذلك فعلياً.
