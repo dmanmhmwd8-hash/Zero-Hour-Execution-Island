@@ -1,10 +1,10 @@
-run_id: 52964809455
-commit: b645d1568e0ead5c10d27b17c8ab0bdd47c99fe7
+run_id: 52966478778
+commit: b9437f1edae31d4cf0c7d5ec82c407bd176c39f0
 --- /tmp/size.log
-APK_SIZE_BYTES=34716921
-APK_SIZE_MB=34
+APK_SIZE_BYTES=56881618
+APK_SIZE_MB=56
 --- /tmp/sha.log
-19a044f7900211cd3c64cbcc09e2280ba483c18e3ad5a4df3aea8650cdc1c91e  build/ZeroHourExecutionIsland.apk
+b21238b1009cf954fb5de39a8eb1ed9183d32fcf7f706a94d39d863e6e9707f6  build/ZeroHourExecutionIsland.apk
 --- /tmp/badging.log
 package: name='com.zerohour.executionisland' versionCode='2' versionName='1.0.0' platformBuildVersionName='14' platformBuildVersionCode='34' compileSdkVersion='34' compileSdkVersionCodename='14'
 application-label:'ساعة الصفر: جزيرة الإعدام'
@@ -20,14 +20,14 @@ Verified using v4 scheme (APK Signature Scheme v4): false
 Verified for SourceStamp: false
 Number of signers: 1
 Signer #1 certificate DN: CN=Zero Hour Release, O=Zero Hour, C=US
-Signer #1 certificate SHA-256 digest: 0fd257dc7cb9f892cee91f4550abea1a0a3714fae7c04fe954bd799f94bfc623
-Signer #1 certificate SHA-1 digest: de11e4ab6f4f6da33a903bdec1d2206c00faa782
-Signer #1 certificate MD5 digest: 68b914b78e75755a77188a021d325a68
+Signer #1 certificate SHA-256 digest: e9c60491282eacdc405d67abf468a9bbd3a8e6bff231d260fbfcc2c81131e930
+Signer #1 certificate SHA-1 digest: 309d9684e4aebc2087dd47641401258d2004365e
+Signer #1 certificate MD5 digest: 17b235fd2eb7a9ad901e91dab0a663b5
 Signer #1 key algorithm: RSA
 Signer #1 key size (bits): 2048
-Signer #1 public key SHA-256 digest: fc77be43e2d49b8c31aef1e52fcf1eb4d6d6cabcc7c68a7a495f02d9d5116798
-Signer #1 public key SHA-1 digest: 079dd6958d45d76069c8efa971fdce3810db6636
-Signer #1 public key MD5 digest: d6d7aa9aadf3e9a9173a229ded093b19
+Signer #1 public key SHA-256 digest: 797238ab9c94bdfa50e8e503e75afae4f10784e2f66f90aca6902d4a03eeb144
+Signer #1 public key SHA-1 digest: 0d52d27c86dd0a8046e6ecfa3510629df7bb5df9
+Signer #1 public key MD5 digest: 49e461a552c001c70c7fa35309e0e56f
 --- tests
 TESTS: 119 passed, 0 failed
 --- hdcheck
