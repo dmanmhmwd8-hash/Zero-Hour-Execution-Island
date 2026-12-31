@@ -33,6 +33,7 @@ var boat_throttle_input: float = 0.0
 var boat_steer_input: float = 0.0
 
 var inventory := Inventory.new()
+var stamina := Stamina.new()
 var yaw: float = 0.0
 var pitch: float = 0.0
 
@@ -50,6 +51,8 @@ var _revive_target: Node = null
 var _current_prompt: String = ""
 var _current_target: Node = null
 var _gravity_accum: float = 0.0
+var _step_accum: float = 0.0
+var _bob_time: float = 0.0
 
 var head: Node3D
 var camera: Camera3D
@@ -184,6 +187,12 @@ func _process(delta: float) -> void:
 			downed_timer -= delta
 			if downed_timer <= 0.0 and _can_fail_on_bleedout():
 				GameState.game_world.on_player_bleedout(self)
+		# Small head bob while walking or sprinting for a more physical camera.
+		var bob_target := 0.0
+		if is_on_floor() and Vector2(velocity.x, velocity.z).length() > 0.6 and not downed and seated_boat == null:
+			_bob_time += delta * (10.0 if sprinting else 7.0)
+			bob_target = sin(_bob_time) * (0.045 if sprinting else 0.028)
+		camera.position.y = lerp(camera.position.y, bob_target, clampf(delta * 10.0, 0.0, 1.0))
 		if _revive_target != null and is_instance_valid(_revive_target):
 			_revive_time += delta
 			if _revive_time >= 3.0:
@@ -211,6 +220,7 @@ func _physics_process(delta: float) -> void:
 	if downed or GameState.game_world == null or not GameState.game_world.accepts_player_input():
 		velocity.x = 0
 		velocity.z = 0
+		stamina.tick(delta, false)
 		_apply_gravity(delta)
 		move_and_slide()
 		return
@@ -233,10 +243,20 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("sprint"):
 		toggle_sprint()
 
+	# Stamina: sprinting drains the reserve; heavy items drain it faster.
+	var has_input := input_vec.length() > 0.15
+	var can_run := sprinting and has_input and stamina.can_sprint()
+	if sprinting and has_input and not stamina.can_sprint():
+		sprinting = false
+	var load_factor := 1.0
+	if inventory.held_item != "":
+		load_factor = 1.0 + 0.08 * float(ItemCatalog.weight(inventory.held_item))
+	stamina.tick(delta, can_run, load_factor)
+
 	var speed := WALK_SPEED
 	if crouching:
 		speed = CROUCH_SPEED
-	elif sprinting:
+	elif can_run:
 		speed = SPRINT_SPEED
 	speed *= inventory.speed_multiplier()
 
@@ -246,16 +266,23 @@ func _physics_process(delta: float) -> void:
 	_apply_gravity(delta)
 	move_and_slide()
 
-	# Emit noise while moving.
+	# Emit noise, footsteps and dust while moving.
 	var moving := dir.length() > 0.1 and is_on_floor()
 	if moving:
 		_noise_accum += delta
 		if _noise_accum >= 0.45:
 			_noise_accum = 0.0
-			var radius := Vision.noise_radius_for_activity(sprinting, crouching)
+			var radius := Vision.noise_radius_for_activity(can_run, crouching)
 			GameState.game_world.emit_noise(global_position, radius, self)
+		_step_accum += delta * (1.7 if can_run else (0.75 if crouching else 1.15))
+		if _step_accum >= 1.0:
+			_step_accum = 0.0
+			AudioManager.play("footstep", -6.0 if can_run else -11.0)
+			if GameState.game_world.has_method("spawn_footstep_fx"):
+				GameState.game_world.spawn_footstep_fx(global_position, can_run)
 	else:
 		_noise_accum = 0.3
+		_step_accum = 0.6
 
 
 func _apply_gravity(delta: float) -> void:
@@ -479,6 +506,7 @@ func _rpc_revived() -> void:
 		return
 	downed = false
 	downed_timer = 0.0
+	stamina.reset()
 	downed_changed.emit()
 	GameState.notify("%s عاد إلى الخدمة." % player_name)
 

@@ -25,4 +25,4 @@ func drop() -> String:
 func speed_multiplier() -> float:
 	if held_item == "":
 		return 1.0
-	return 1.0 - 0.06 * float(ItemCatalog.weight(held_item))
+	return Balance.item_slowdown(ItemCatalog.weight(held_item))

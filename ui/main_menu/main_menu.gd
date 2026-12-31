@@ -13,6 +13,7 @@ func _ready() -> void:
 	NetworkManager.game_start_requested.connect(_on_game_start)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	AudioManager.play_music("menu")
+	AudioManager.play_ambience("night_wind")
 	_build()
 
 
@@ -55,6 +56,13 @@ func _build() -> void:
 	subtitle.add_theme_color_override("font_color", Color(0.75, 0.82, 0.9))
 	root.add_child(subtitle)
 
+	var hd_label := Label.new()
+	hd_label.text = AssetLibrary.summary() if AssetLibrary != null else ""
+	hd_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hd_label.add_theme_font_size_override("font_size", 16)
+	hd_label.add_theme_color_override("font_color", Color(0.55, 0.72, 0.68))
+	root.add_child(hd_label)
+
 	var spacer := Control.new()
 	spacer.custom_minimum_size = Vector2(0, 18)
 	root.add_child(spacer)
@@ -92,7 +100,7 @@ func _build() -> void:
 	buttons.add_child(quit_btn)
 
 	var footer := Label.new()
-	footer.text = "أربعة سجناء. سبعة أيام. قارب واحد. الهروب من جزيرة الإعدام."
+	footer.text = "الإصدار 1.0.0 — أربعة سجناء. سبعة أيام. قارب واحد. الهروب من جزيرة الإعدام."
 	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	footer.add_theme_font_size_override("font_size", 18)
 	footer.add_theme_color_override("font_color", Color(0.6, 0.66, 0.74))

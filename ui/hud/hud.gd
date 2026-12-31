@@ -30,6 +30,7 @@ var _fail_screen: FailScreen
 var _results_screen: ResultsScreen
 var _sprint_btn: Button
 var _crouch_btn: Button
+var _stamina_bar: ProgressBar
 var _note_timer: float = 0.0
 var _intro_timer: float = 0.0
 
@@ -129,6 +130,24 @@ func _build_top_bar() -> void:
 	row.add_child(_objective_label)
 	_item_label = _label("العنصر: لا شيء", 20, Color(0.9, 0.8, 0.6))
 	row.add_child(_item_label)
+
+	# Sprint stamina bar (the tooltip is read by screen readers on desktop).
+	_stamina_bar = ProgressBar.new()
+	_stamina_bar.custom_minimum_size = Vector2(120, 14)
+	_stamina_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_stamina_bar.show_percentage = false
+	_stamina_bar.max_value = 100.0
+	_stamina_bar.value = 100.0
+	_stamina_bar.tooltip_text = "اللياقة"
+	var stamina_fill := StyleBoxFlat.new()
+	stamina_fill.bg_color = Color(0.35, 0.8, 0.72, 0.95)
+	stamina_fill.set_corner_radius_all(4)
+	var stamina_back := StyleBoxFlat.new()
+	stamina_back.bg_color = Color(0.1, 0.13, 0.18, 0.8)
+	stamina_back.set_corner_radius_all(4)
+	_stamina_bar.add_theme_stylebox_override("fill", stamina_fill)
+	_stamina_bar.add_theme_stylebox_override("background", stamina_back)
+	row.add_child(_stamina_bar)
 
 	# Team status (top right, under the bar).
 	var team_panel := PanelContainer.new()
@@ -531,6 +550,10 @@ func _process(delta: float) -> void:
 		Color(0.95, 0.45, 0.35), Color(1.0, 0.25, 0.25),
 	]
 	_alarm_label.add_theme_color_override("font_color", alarm_colors[level])
+	if _stamina_bar != null and player.stamina != null:
+		var stamina_ratio := player.stamina.ratio()
+		_stamina_bar.value = stamina_ratio * 100.0
+		_stamina_bar.modulate = Color(1.0, 0.55, 0.45) if stamina_ratio < 0.25 else Color.WHITE
 	if world != null and world.has_method("get_objective_text"):
 		_objective_label.text = "الهدف: %s" % String(world.get_objective_text())
 

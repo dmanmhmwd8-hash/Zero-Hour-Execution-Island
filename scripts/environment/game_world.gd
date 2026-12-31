@@ -37,6 +37,20 @@ var _current_day: int = 1
 var _fog_event: bool = false
 var _power_outage: bool = false
 var _security_boost: float = 0.0
+var vfx: VFXManager = null
+var _sea_mesh: Node3D = null
+var _lighthouse_pivot: Node3D = null
+## HD materials (generated in CI) mapped to the base color of the procedural material.
+const HD_MATERIAL_COLORS: Dictionary = {
+	"sand": Color(0.2, 0.21, 0.2),
+	"concrete": Color(0.36, 0.38, 0.41),
+	"rusty_metal": Color(0.3, 0.31, 0.33),
+	"wood_plank": Color(0.34, 0.27, 0.18),
+	"wet_stone": Color(0.025, 0.075, 0.14),
+	"moss_rock": Color(0.22, 0.22, 0.24),
+	"cargo_red": Color(0.35, 0.2, 0.18),
+	"cargo_blue": Color(0.18, 0.28, 0.35),
+}
 
 
 func _ready() -> void:
@@ -53,6 +67,11 @@ func _ready() -> void:
 	_spawn_players()
 	_spawn_guards()
 	_create_info_files()
+	vfx = VFXManager.new()
+	vfx.name = "VFX"
+	add_child(vfx)
+	vfx.setup(self, String(SaveSystem.graphics_profile().get("graphics", "medium")))
+	AudioManager.play_ambience("sea_waves")
 	campaign = CampaignManager.new()
 	add_child(campaign)
 	hud = HUD.new()
@@ -137,6 +156,18 @@ func accepts_player_input() -> bool:
 # Environment building
 # ===========================================================================
 
+func _hd_material_for(color: Color) -> String:
+	var best := ""
+	var best_dist := 0.035
+	for id in HD_MATERIAL_COLORS:
+		var ref: Color = HD_MATERIAL_COLORS[id]
+		var d := absf(ref.r - color.r) + absf(ref.g - color.g) + absf(ref.b - color.b)
+		if d < best_dist:
+			best_dist = d
+			best = String(id)
+	return best
+
+
 func _mat(color: Color, emission: float = 0.0, roughness: float = 0.9) -> StandardMaterial3D:
 	var key := "%s_%.2f_%.2f" % [color.to_html(), emission, roughness]
 	if _materials.has(key):
@@ -148,6 +179,22 @@ func _mat(color: Color, emission: float = 0.0, roughness: float = 0.9) -> Standa
 		m.emission_enabled = true
 		m.emission = color
 		m.emission_energy_multiplier = emission
+	else:
+		# Add high-resolution PBR detail when the generated HD pack is present.
+		var hd_id := _hd_material_for(color)
+		if hd_id != "" and AssetLibrary != null and AssetLibrary.available:
+			var albedo: Texture2D = AssetLibrary.load_texture(hd_id, "albedo", 1024)
+			if albedo != null:
+				m.albedo_texture = albedo
+				m.albedo_color = color.lightened(0.35)
+				m.uv1_triplanar = true
+				m.uv1_world_triplanar = true
+				m.uv1_scale = Vector3(0.12, 0.12, 0.12)
+				var nrm: Texture2D = AssetLibrary.load_texture(hd_id, "normal", 1024)
+				if nrm != null:
+					m.normal_enabled = true
+					m.normal_texture = nrm
+					m.normal_scale = 0.7
 	_materials[key] = m
 	return m
 
@@ -219,6 +266,22 @@ func _build_environment() -> void:
 	env.fog_density = _fog_base
 	env.fog_sky_affect = 0.8
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.glow_enabled = true
+	env.glow_intensity = 0.45
+	env.glow_bloom = 0.12
+	env.glow_hdr_threshold = 1.1
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.06
+	env.adjustment_saturation = 1.08
+	# 8K night panorama from the HD pack replaces the flat background color.
+	var sky_tex: Texture2D = AssetLibrary.sky_texture("night", 2048) if AssetLibrary != null else null
+	if sky_tex != null:
+		var sky_mat := PanoramaSkyMaterial.new()
+		sky_mat.panorama = sky_tex
+		var sky := Sky.new()
+		sky.sky_material = sky_mat
+		env.background_mode = Environment.BG_SKY
+		env.sky = sky
 	_world_env.environment = env
 	add_child(_world_env)
 
@@ -230,7 +293,7 @@ func _build_environment() -> void:
 	add_child(_moon)
 
 	# Sea plane and main island.
-	_box(Vector3(120, -1.3, 30), Vector3(520, 0.6, 420), Color(0.025, 0.075, 0.14), true, 0.0, 0.25)
+	_sea_mesh = _box(Vector3(120, -1.3, 30), Vector3(520, 0.6, 420), Color(0.025, 0.075, 0.14), true, 0.0, 0.25)
 	_box(Vector3(-10, -0.5, 0), Vector3(130, 1.0, 100), Color(0.2, 0.21, 0.2), true, 0.0, 0.95)
 	# Shoreline rocks that keep players on land except at the dock.
 	_box(Vector3(55.6, 0.8, -22), Vector3(1.2, 1.6, 36), Color(0.17, 0.17, 0.19), true, 0.0, 0.95)
@@ -435,6 +498,19 @@ func _build_lighthouse() -> void:
 	beacon.omni_range = 70.0
 	add_child(beacon)
 	lamps.append({"light": beacon, "energy": 3.5, "group": "lighthouse"})
+	# Rotating lighthouse beam that sweeps over the bay at night.
+	_lighthouse_pivot = Node3D.new()
+	_lighthouse_pivot.name = "LighthouseBeamPivot"
+	_lighthouse_pivot.position = Vector3(205, 16.9, 52)
+	add_child(_lighthouse_pivot)
+	var beam := SpotLight3D.new()
+	beam.light_color = Color(1.0, 0.92, 0.7)
+	beam.light_energy = 5.0
+	beam.spot_range = 90.0
+	beam.spot_angle = 12.0
+	beam.shadow_enabled = false
+	beam.rotation_degrees = Vector3(-6, 0, 0)
+	_lighthouse_pivot.add_child(beam)
 	# Landing dock marker.
 	_box(Vector3(183, 0.1, 40), Vector3(4.5, 0.2, 6.5), Color(0.34, 0.27, 0.18))
 	_box(Vector3(181.5, 1.0, 40), Vector3(0.2, 2.0, 0.2), Color(0.3, 0.32, 0.34))
@@ -505,7 +581,7 @@ func _spawn_players() -> void:
 
 
 func _spawn_guards() -> void:
-	var day_scale := 0.55 + 0.08 * float(_current_day - 1)
+	var day_scale := Balance.guard_day_scale(_current_day)
 	var specs: Array[Dictionary] = [
 		{"pos": Vector3(-48, 0.2, 0), "path": [Vector3(-64, 0, 0), Vector3(-46, 0, 0)]},
 		{"pos": Vector3(-32, 0.2, -12), "path": [Vector3(-32, 0, -12), Vector3(24, 0, -12), Vector3(24, 0, 8), Vector3(-10, 0, 8)]},
@@ -877,6 +953,8 @@ func on_player_caught(player: GamePlayer, _guard: Guard) -> void:
 	if player == null or player.downed:
 		return
 	player.set_downed_rpc("أمسك بك أحد الحراس")
+	if vfx != null:
+		vfx.emit_burst("smoke", player.global_position + Vector3(0, 1.0, 0))
 	_check_team_down()
 
 
@@ -969,6 +1047,11 @@ func get_boat_exit_position(from: Vector3) -> Vector3:
 	return side
 
 
+func spawn_footstep_fx(pos: Vector3, running: bool) -> void:
+	if vfx != null and (running or _current_day == 7):
+		vfx.emit_burst("dust", pos + Vector3(0, 0.08, 0))
+
+
 func leave_to_menu() -> void:
 	_cleanup()
 	NetworkManager.leave_game()
@@ -978,6 +1061,7 @@ func leave_to_menu() -> void:
 func _cleanup() -> void:
 	_ended = true
 	EventDirector.stop()
+	AudioManager.stop_ambience()
 	GameState.game_world = null
 	GameState.session_active = false
 	GameState.local_player = null
@@ -987,6 +1071,10 @@ func _cleanup() -> void:
 
 func _on_server_closed() -> void:
 	_cleanup()
+	# Headless test scenes manage their own lifetime when the host closes the room.
+	var current := get_tree().current_scene
+	if current != null and String(current.scene_file_path).contains("tests/"):
+		return
 	get_tree().change_scene_to_file("res://scenes/main_menu/main_menu.tscn")
 
 
@@ -1140,6 +1228,10 @@ func get_light_factor(pos: Vector3) -> float:
 
 
 func _process(delta: float) -> void:
+	if _lighthouse_pivot != null and is_instance_valid(_lighthouse_pivot):
+		_lighthouse_pivot.rotate_y(delta * 0.55)
+	if _sea_mesh != null and is_instance_valid(_sea_mesh):
+		_sea_mesh.position.y = -1.3 + sin(Time.get_ticks_msec() * 0.0007) * 0.045
 	if campaign == null:
 		return
 	if not NetworkManager.is_host():
@@ -1174,11 +1266,27 @@ func _rpc_set_alarm(level: int) -> void:
 	GameState.set_alarm(level)
 	if level >= 3:
 		AudioManager.play("alarm", -6.0)
+	if level >= 4:
+		AudioManager.play_music("chase")
+	elif campaign != null and campaign.running and campaign.intro_time <= 0.0:
+		AudioManager.play_music("escape" if _current_day == 7 else "planning")
 
 
 func _on_event_started(event_id: String, title: String, duration: float) -> void:
 	GameState.notify("حدث: %s" % title)
 	AudioManager.play("alarm", -10.0)
+	match event_id:
+		"storm":
+			if vfx != null:
+				vfx.set_weather("rain")
+			AudioManager.play_ambience("rain_storm")
+			AudioManager.play("thunder", -4.0)
+		"fog":
+			AudioManager.play_ambience("fog_drift")
+		"power_outage":
+			AudioManager.play("switch")
+		"lockdown":
+			AudioManager.play("siren", -8.0)
 	match event_id:
 		"power_outage":
 			_set_lights_group("yard", 0.15)
@@ -1229,6 +1337,9 @@ func _on_event_ended(event_id: String) -> void:
 		"fog", "storm":
 			if not EventDirector.is_active("fog") and not EventDirector.is_active("storm"):
 				_set_fog(false)
+				if vfx != null:
+					vfx.set_weather("clear")
+				AudioManager.play_ambience("sea_waves")
 		"tight_security":
 			_security_boost = 0.0
 			_apply_guard_scale()
@@ -1239,7 +1350,7 @@ func _on_event_ended(event_id: String) -> void:
 func _apply_guard_scale() -> void:
 	for g in guards:
 		if g != null and is_instance_valid(g):
-			g.day_scale = (0.55 + 0.08 * float(_current_day - 1)) * (1.35 if _security_boost > 0.0 else 1.0)
+			g.day_scale = Balance.guard_scale_for_day(_current_day, Balance.difficulty_from_settings(), _security_boost > 0.0)
 
 
 func _set_lights_group(group: String, energy_factor: float) -> void:

@@ -33,6 +33,7 @@ var _target_pos: Vector3 = Vector3.ZERO
 var _target_yaw: float = 0.0
 var _lost_timer: float = 0.0
 var _vision_modifier: float = 1.0
+var difficulty_scale: float = 1.0
 
 var body_mesh: MeshInstance3D
 var torch: SpotLight3D
@@ -52,6 +53,7 @@ func _ready() -> void:
 	collision_mask = 1
 	_target_pos = global_position
 	_ai_active = NetworkManager.is_host()
+	difficulty_scale = Balance.difficulty_awareness(Balance.difficulty_from_settings())
 	_build_nodes()
 
 
@@ -248,12 +250,9 @@ func _scan_players(delta: float) -> void:
 		if not _clear_line(eye, chest, rid):
 			_decay_awareness(pl.player_id, delta)
 			continue
-		# Light and stance modify how fast a player is noticed.
+		# Light, stance, noise, day and difficulty modify how fast a player is noticed.
 		var light_factor: float = float(world.get_light_factor(pl.global_position))
-		var stance_factor: float = 0.55 if pl.crouching else 1.0
-		var dist_factor: float = clampf(1.0 - dist / range_now, 0.0, 1.0)
-		var noise_factor: float = 1.0 + pl.noise_level() * 0.3
-		var rate: float = (0.55 + dist_factor * 1.9) * light_factor * stance_factor * noise_factor * day_scale
+		var rate: float = Balance.awareness_rate(dist, range_now, light_factor, pl.crouching, pl.noise_level(), day_scale * difficulty_scale)
 		var aw: float = float(awareness.get(pl.player_id, 0.0)) + rate * delta
 		awareness[pl.player_id] = minf(aw, 1.05)
 		if aw >= 1.0:
@@ -366,7 +365,8 @@ func hear_noise(pos: Vector3, radius: float) -> void:
 	if state == State.CHASE:
 		return
 	var dist := global_position.distance_to(pos)
-	if dist <= radius:
+	var effective_radius := radius * Balance.guard_hearing_multiplier(GameState.day)
+	if dist <= effective_radius:
 		last_known_pos = pos
 		if state == State.PATROL or state == State.SUSPICIOUS or state == State.RETURN:
 			_change_state(State.INVESTIGATE, 12.0)

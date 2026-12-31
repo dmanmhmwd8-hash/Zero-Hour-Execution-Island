@@ -19,6 +19,15 @@ const DEFAULT_SETTINGS: Dictionary = {
 	"shadows": true,
 	"fps_limit": 30,
 	"player_name": "سجين",
+	"difficulty": "normal",
+}
+## Graphics presets tuned for mobile GPUs. resolution_scale multiplies the
+## user preference, so a low preset lowers the 3D resolution without touching
+## the saved slider value.
+const QUALITY_PROFILES: Dictionary = {
+	"low": {"scale_factor": 0.72, "shadows": false, "msaa": "disabled", "particles": 0.45, "fps": 30},
+	"medium": {"scale_factor": 0.88, "shadows": true, "msaa": "disabled", "particles": 0.75, "fps": 30},
+	"high": {"scale_factor": 1.0, "shadows": true, "msaa": "2x", "particles": 1.0, "fps": 60},
 }
 var settings: Dictionary = {}
 var campaign: Dictionary = {}
@@ -62,17 +71,35 @@ func apply_settings() -> void:
 	_apply_graphics()
 
 
+## Resolve the active graphics profile from the saved settings.
+## Explicit user choices (resolution slider, shadows toggle, FPS cap) win.
+func graphics_profile() -> Dictionary:
+	var gfx := String(settings.get("graphics", "medium"))
+	if not QUALITY_PROFILES.has(gfx):
+		gfx = "medium"
+	var base: Dictionary = (QUALITY_PROFILES[gfx] as Dictionary).duplicate(true)
+	var user_scale := clampf(float(settings.get("resolution_scale", 1.0)), 0.5, 1.0)
+	base["res_scale"] = clampf(user_scale * float(base["scale_factor"]), 0.5, 1.0)
+	if not bool(settings.get("shadows", true)):
+		base["shadows"] = false
+	var user_fps := int(settings.get("fps_limit", 30))
+	if user_fps >= 60:
+		base["fps"] = 60
+	base["graphics"] = gfx
+	return base
+
+
 func _apply_graphics() -> void:
 	var vp := get_viewport()
 	if vp == null:
 		return
-	var scale := float(settings.get("resolution_scale", 1.0))
-	vp.scaling_3d_scale = clampf(scale, 0.5, 1.0)
-	var fps := int(settings.get("fps_limit", 30))
+	var profile := graphics_profile()
+	vp.scaling_3d_scale = float(profile["res_scale"])
+	var fps := int(profile["fps"])
 	Engine.max_fps = fps if fps > 0 else 0
 	# On mobile renderer we can lower shadow quality at runtime.
-	vp.positional_shadow_atlas_size = 2048 if settings.get("shadows", true) else 0
-	vp.msaa_3d = Viewport.MSAA_2X if settings.get("graphics", "medium") == "high" else Viewport.MSAA_DISABLED
+	vp.positional_shadow_atlas_size = 2048 if bool(profile["shadows"]) else 0
+	vp.msaa_3d = Viewport.MSAA_2X if String(profile["msaa"]) == "2x" else Viewport.MSAA_DISABLED
 
 
 func save_all() -> void:

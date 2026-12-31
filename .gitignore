@@ -23,6 +23,9 @@ secrets/
 local.properties
 key.properties
 
+# HD asset pack (generated in CI by tools/generate_hd_assets.py, shipped in the APK)
+assets/hd/
+
 # Tools and editable caches
 .tools/
 *.tmp

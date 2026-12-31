@@ -85,6 +85,14 @@ func _build() -> void:
 	gfx.custom_minimum_size = Vector2(220, 44)
 	_add_row("جودة الرسوميات", gfx)
 
+	var diff := OptionButton.new()
+	for i in Balance.DIFFICULTY_IDS.size():
+		diff.add_item(String(Balance.DIFFICULTY_NAMES[Balance.DIFFICULTY_IDS[i]]), i)
+	diff.selected = maxi(0, Balance.DIFFICULTY_IDS.find(Balance.sanity_difficulty(str(SaveSystem.settings.get("difficulty", "normal")))))
+	diff.item_selected.connect(func(idx): _apply_setting("difficulty", Balance.DIFFICULTY_IDS[idx]))
+	diff.custom_minimum_size = Vector2(220, 44)
+	_add_row("مستوى الصعوبة", diff)
+
 	var fps := OptionButton.new()
 	fps.add_item("30 إطاراً", 0)
 	fps.add_item("60 إطاراً", 1)
