@@ -95,6 +95,10 @@ jobs:
           timeout 1500 "$GODOT" --headless --path . --export-release "Android" build/ZeroHourExecutionIsland.apk > /tmp/export.log 2>&1 || { tail -80 /tmp/export.log; exit 1; }
           ls -l build/ZeroHourExecutionIsland.apk
           sha256sum build/ZeroHourExecutionIsland.apk
+          { echo "raw files: $(ls assets/hd/textures assets/hd/sky | wc -l)"; echo "apk pngraw: $(unzip -l build/ZeroHourExecutionIsland.apk | grep -c pngraw)"; echo "apk assets entries: $(unzip -l build/ZeroHourExecutionIsland.apk | grep -c 'assets/')"; } > /tmp/export_diag.log
+          timeout 900 "$GODOT" --headless --path . --export-pack "Android" /tmp/probe.pck > /tmp/probe.log 2>&1 || true
+          { echo "probe pck size: $(stat -c%s /tmp/probe.pck 2>/dev/null)"; echo "probe pngraw: $(grep -ac pngraw /tmp/probe.pck 2>/dev/null)"; } >> /tmp/export_diag.log
+          cat /tmp/export_diag.log
       - name: Verify APK signature, package and size
         run: |
           set -e -o pipefail
@@ -118,12 +122,13 @@ jobs:
           {
             echo "run_id: $GITHUB_RUN_ID"
             echo "commit: $GITHUB_SHA"
-            for f in /tmp/size.log /tmp/sha.log /tmp/badging.log /tmp/apksigner.log; do [ -f "$f" ] && { echo "--- $f"; cat "$f"; }; done
+            for f in /tmp/size.log /tmp/sha.log /tmp/badging.log /tmp/export_diag.log /tmp/zip.log; do [ -f "$f" ] && { echo "--- $f"; cat "$f"; }; done
             echo "--- tests"; grep -E "TESTS:" /tmp/tests.log 2>/dev/null | tail -1
             echo "--- hdcheck"; grep -E "HD CHECK|materials=" /tmp/hdcheck.log 2>/dev/null | tail -3
             echo "--- import errors"; grep -cE "SCRIPT ERROR|Parse Error" /tmp/import.log 2>/dev/null
             echo "--- boot errors"; grep -cE "SCRIPT ERROR|Parse Error" /tmp/boot.log 2>/dev/null
             echo "--- hd du"; du -sh assets/hd 2>/dev/null
+            echo "--- export log tail"; tail -25 /tmp/export.log 2>/dev/null
           } > build_info.txt
           cat build_info.txt
           git config user.name "github-actions[bot]"
