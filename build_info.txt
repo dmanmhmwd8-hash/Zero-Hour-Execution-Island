@@ -1,0 +1,42 @@
+run_id: 52964809455
+commit: b645d1568e0ead5c10d27b17c8ab0bdd47c99fe7
+--- /tmp/size.log
+APK_SIZE_BYTES=34716921
+APK_SIZE_MB=34
+--- /tmp/sha.log
+19a044f7900211cd3c64cbcc09e2280ba483c18e3ad5a4df3aea8650cdc1c91e  build/ZeroHourExecutionIsland.apk
+--- /tmp/badging.log
+package: name='com.zerohour.executionisland' versionCode='2' versionName='1.0.0' platformBuildVersionName='14' platformBuildVersionCode='34' compileSdkVersion='34' compileSdkVersionCodename='14'
+application-label:'ساعة الصفر: جزيرة الإعدام'
+launchable-activity: name='com.godot.game.GodotApp'  label='ساعة الصفر: جزيرة الإعدام' icon=''
+native-code: 'arm64-v8a'
+--- /tmp/apksigner.log
+Verifies
+Verified using v1 scheme (JAR signing): true
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+Signer #1 certificate DN: CN=Zero Hour Release, O=Zero Hour, C=US
+Signer #1 certificate SHA-256 digest: 0fd257dc7cb9f892cee91f4550abea1a0a3714fae7c04fe954bd799f94bfc623
+Signer #1 certificate SHA-1 digest: de11e4ab6f4f6da33a903bdec1d2206c00faa782
+Signer #1 certificate MD5 digest: 68b914b78e75755a77188a021d325a68
+Signer #1 key algorithm: RSA
+Signer #1 key size (bits): 2048
+Signer #1 public key SHA-256 digest: fc77be43e2d49b8c31aef1e52fcf1eb4d6d6cabcc7c68a7a495f02d9d5116798
+Signer #1 public key SHA-1 digest: 079dd6958d45d76069c8efa971fdce3810db6636
+Signer #1 public key MD5 digest: d6d7aa9aadf3e9a9173a229ded093b19
+--- tests
+TESTS: 119 passed, 0 failed
+--- hdcheck
+HD CHECK: available=true summary=حزمة HD v1.0.0: 4 خامة، 8 مقطع موسيقى، 5 صوت بيئة
+HD CHECK: materials=4 music=8 ambience=5 albedo=true normal=true sky=true music_stream=true ambient_stream=true
+HD CHECK PASSED
+--- import errors
+0
+--- boot errors
+0
+--- hd du
+509M	assets/hd
