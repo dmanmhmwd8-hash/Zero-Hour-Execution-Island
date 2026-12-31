@@ -1,0 +1,27 @@
+name: Apply v1.1.0 payload
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Decode and apply
+        run: |
+          set -e
+          cat .payload/c_00 .payload/c_01 .payload/c_02 .payload/c_03 .payload/c_04 .payload/c_05 .payload/c_06 | gunzip > /tmp/zh.patch
+          echo "296464e58ed409309d9220d8342abf8e91b70008689d0ecedb3f19c5f9a82fdd  /tmp/zh.patch" | sha256sum -c -
+          git apply --check /tmp/zh.patch
+          git apply /tmp/zh.patch
+          git rm -r --ignore-unmatch .payload
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "feat: real CC0 models, textures and backgrounds (v1.1.0) [skip ci]"
+          git pull --rebase origin main
+          git push
