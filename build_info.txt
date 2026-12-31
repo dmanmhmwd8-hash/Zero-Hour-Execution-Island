@@ -1,10 +1,10 @@
-run_id: 52968008573
-commit: 0db537ced41ef6d1cf925719ae9e30dd76b36efa
+run_id: 52969858644
+commit: 01964d7161d9bcc09aabc8d5bd069c3b327978a1
 --- /tmp/size.log
-APK_SIZE_BYTES=56881618
-APK_SIZE_MB=56
+APK_SIZE_BYTES=470675922
+APK_SIZE_MB=470
 --- /tmp/sha.log
-448e0543c0005450940bd3cbc4a2ac41cecb78f84a92ebad862557abb98489d1  build/ZeroHourExecutionIsland.apk
+1c6bb6c6b0aba55785933bb223a8a12e3dce3d31cf7c51cd582690377615bce2  build/ZeroHourExecutionIsland.apk
 --- /tmp/badging.log
 package: name='com.zerohour.executionisland' versionCode='2' versionName='1.0.0' platformBuildVersionName='14' platformBuildVersionCode='34' compileSdkVersion='34' compileSdkVersionCodename='14'
 application-label:'ساعة الصفر: جزيرة الإعدام'
@@ -14,15 +14,15 @@ native-code: 'arm64-v8a'
 raw files: 16
 apk pngraw: 13
 apk assets entries: 107
-probe pck size: 535107936
+probe pck size: 535107888
 probe pngraw: 15
 --- /tmp/zip.log
- 50351853  2026-12-31 12:54   assets/assets/hd/textures/wet_stone_normal.pngraw
- 50351853  2026-12-31 12:54   assets/assets/hd/textures/wood_plank_albedo.pngraw
- 50351853  2026-12-31 12:54   assets/assets/hd/textures/wood_plank_normal.pngraw
- 60050568  2026-12-31 12:54   lib/arm64-v8a/libgodot_android.so
-100697227  2026-12-31 12:54   assets/assets/hd/sky/night_sky.pngraw
-607535051                     187 files
+ 50351853  2026-12-31 13:07   assets/assets/hd/textures/wet_stone_normal.pngraw
+ 50351853  2026-12-31 13:07   assets/assets/hd/textures/wood_plank_albedo.pngraw
+ 50351853  2026-12-31 13:07   assets/assets/hd/textures/wood_plank_normal.pngraw
+ 60050568  2026-12-31 13:07   lib/arm64-v8a/libgodot_android.so
+100697227  2026-12-31 13:07   assets/assets/hd/sky/night_sky.pngraw
+607535052                     187 files
 --- tests
 TESTS: 119 passed, 0 failed
 --- hdcheck
