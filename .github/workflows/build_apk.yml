@@ -42,6 +42,13 @@ jobs:
           ls "$ANDROID_HOME/build-tools" "$ANDROID_HOME/platforms" || true
       - name: Install asset generator dependencies
         run: python -m pip install --quiet numpy pillow soundfile
+      - name: Fetch real CC0 models, textures and backgrounds
+        run: |
+          set -e
+          python tools/fetch_real_assets.py
+          python tools/fetch_real_assets.py --check
+          du -sh assets/real
+          find assets/real -type f -not -name '*.import' | wc -l
       - name: Generate HD asset pack
         env:
           ZH_HD_TARGET_MB: "530"
@@ -65,6 +72,8 @@ jobs:
           grep -qE "TESTS: [0-9]+ passed, 0 failed" /tmp/tests.log
           "$GODOT" --headless --path . res://tests/hd_assets_check.tscn 2>&1 | tee /tmp/hdcheck.log
           grep -q "HD CHECK PASSED" /tmp/hdcheck.log
+          "$GODOT" --headless --path . res://tests/real_assets_check.tscn 2>&1 | tee /tmp/realcheck.log
+          grep -q "REAL CHECK PASSED" /tmp/realcheck.log
           "$GODOT" --headless --path . --quit-after 120 > /tmp/boot.log 2>&1
           if grep -qE "SCRIPT ERROR|Parse Error" /tmp/boot.log; then grep -E "SCRIPT ERROR|Parse Error" /tmp/boot.log; exit 1; fi
       - name: Keystore and editor settings
@@ -107,6 +116,25 @@ jobs:
           "$BT/apksigner" verify --verbose --print-certs "$APK" | tee /tmp/apksigner.log
           "$BT/aapt2" dump badging "$APK" | grep -E "^package:|^application-label:|^launchable-activity:|^native-code:" | tee /tmp/badging.log || true
           unzip -l "$APK" | sort -n | tail -6 | tee /tmp/zip.log
+          REAL_RAW=$(unzip -l "$APK" | grep -cE "assets/real/(ui|textures)/|assets/real/manifest.json" || true)
+          echo "APK real raw entries: $REAL_RAW" | tee /tmp/real_pkg.log
+          if [ "$REAL_RAW" -lt 26 ]; then
+            echo "Real textures/backgrounds are missing from the APK"
+            exit 1
+          fi
+          PROBE_OK=0
+          for token in wooden_crate_01 Rogue Knight menu_bg coast_sand_01; do
+            if grep -aq "$token" /tmp/probe.pck 2>/dev/null; then
+              PROBE_OK=$((PROBE_OK+1))
+            else
+              echo "probe pack missing token: $token" | tee -a /tmp/real_pkg.log
+            fi
+          done
+          echo "probe pack real tokens: $PROBE_OK/5" | tee -a /tmp/real_pkg.log
+          if [ "$PROBE_OK" -lt 5 ]; then
+            echo "Real models/characters are missing from the exported pack"
+            exit 1
+          fi
           SIZE=$(stat -c%s "$APK")
           echo "APK_SIZE_BYTES=$SIZE" | tee /tmp/size.log
           echo "APK_SIZE_MB=$((SIZE / 1000000))" | tee -a /tmp/size.log
@@ -122,9 +150,11 @@ jobs:
           {
             echo "run_id: $GITHUB_RUN_ID"
             echo "commit: $GITHUB_SHA"
-            for f in /tmp/size.log /tmp/sha.log /tmp/badging.log /tmp/export_diag.log /tmp/zip.log; do [ -f "$f" ] && { echo "--- $f"; cat "$f"; }; done
+            for f in /tmp/size.log /tmp/sha.log /tmp/badging.log /tmp/export_diag.log /tmp/zip.log /tmp/real_pkg.log; do [ -f "$f" ] && { echo "--- $f"; cat "$f"; }; done
             echo "--- tests"; grep -E "TESTS:" /tmp/tests.log 2>/dev/null | tail -1
             echo "--- hdcheck"; grep -E "HD CHECK|materials=" /tmp/hdcheck.log 2>/dev/null | tail -3
+            echo "--- realcheck"; grep -E "REAL CHECK" /tmp/realcheck.log 2>/dev/null | tail -6
+            echo "--- real du"; du -sh assets/real 2>/dev/null
             echo "--- import errors"; grep -cE "SCRIPT ERROR|Parse Error" /tmp/import.log 2>/dev/null
             echo "--- boot errors"; grep -cE "SCRIPT ERROR|Parse Error" /tmp/boot.log 2>/dev/null
             echo "--- hd du"; du -sh assets/hd 2>/dev/null
@@ -142,8 +172,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          gh release view v1.0.0 --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 || \
-            gh release create v1.0.0 --repo "$GITHUB_REPOSITORY" --target main \
-              --title "Zero Hour: Execution Island — v1.0.0" --notes-file RELEASE_NOTES.md
-          gh release upload v1.0.0 build/ZeroHourExecutionIsland.apk --clobber --repo "$GITHUB_REPOSITORY"
-          gh release view v1.0.0 --repo "$GITHUB_REPOSITORY" --json tagName,assets,url
+          gh release view v1.1.0 --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 || \
+            gh release create v1.1.0 --repo "$GITHUB_REPOSITORY" --target main \
+              --title "Zero Hour: Execution Island — v1.1.0" --notes-file RELEASE_NOTES.md
+          gh release upload v1.1.0 build/ZeroHourExecutionIsland.apk --clobber --repo "$GITHUB_REPOSITORY"
+          gh release view v1.1.0 --repo "$GITHUB_REPOSITORY" --json tagName,assets,url
