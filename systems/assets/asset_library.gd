@@ -87,7 +87,7 @@ func audio_ids(category: String) -> Array[String]:
 	return out
 
 
-## Resolve a relative manifest path (for example "textures/concrete_albedo.png")
+## Resolve a relative manifest path (for example "textures/concrete_albedo.pngraw")
 ## into a res:// path. Returns "" when the file is not present.
 func resolve(rel_path: String) -> String:
 	if rel_path == "":
@@ -131,7 +131,7 @@ func audio_file(category: String, id: String) -> String:
 	return resolve(String((entry as Dictionary).get("file", "")))
 
 
-## Load a PNG from the HD pack and downscale it to max_size for mobile GPUs.
+## Load a raw image (.pngraw) from the HD pack and downscale it to max_size for mobile GPUs.
 func load_texture(id: String, kind: String = "albedo", max_size: int = 1024) -> Texture2D:
 	var path := texture_file(id, kind)
 	if path == "":
@@ -160,7 +160,14 @@ func sky_texture(id: String = "night", max_size: int = 2048) -> Texture2D:
 
 func _read_texture(path: String, max_size: int) -> Texture2D:
 	var img := Image.new()
-	var err := img.load(path)
+	var err := ERR_CANT_OPEN
+	# Files use the ".pngraw" extension so the importer skips them; decode the
+	# PNG bytes directly from the pack instead of relying on the extension.
+	var bytes := FileAccess.get_file_as_bytes(path)
+	if bytes.size() > 0:
+		err = img.load_png_from_buffer(bytes)
+	if err != OK:
+		err = img.load(path)
 	if err != OK:
 		return null
 	if max_size > 0 and (img.get_width() > max_size or img.get_height() > max_size):

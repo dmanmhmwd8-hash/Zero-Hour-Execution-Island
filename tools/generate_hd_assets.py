@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Generate the HD asset pack for Zero Hour: Execution Island.
 
-The pack is written to assets/hd/ (ignored by git and by Godot via .gdignore;
-the Android export includes it through the export include filter). It holds
+The pack is written to assets/hd/ (ignored by git; raw textures use the .pngraw
+extension so Godot does not import them and the Android export packs them
+through the export include filter). It holds
 4K PBR texture sets, an 8K night sky panorama, cinematic music and ambience
 loops. Everything is produced procedurally here, so the repository stays
 small and there are no third-party asset licences.
@@ -172,8 +173,8 @@ def make_texture_set(mat, size, out_dir):
     jitter = (fbm(rng, size, base=6, octaves=4) - 0.5) * 0.12
     t3 = np.clip(t[..., None] + jitter[..., None], 0.0, 1.0)
     albedo = (lo[None, None, :] * (1.0 - t3) + hi[None, None, :] * t3) * 255.0
-    albedo_path = os.path.join(out_dir, "%s_albedo.png" % mat["id"])
-    Image.fromarray(np.clip(albedo, 0, 255).astype(np.uint8), "RGB").save(albedo_path, compress_level=PNG_LEVEL)
+    albedo_path = os.path.join(out_dir, "%s_albedo.pngraw" % mat["id"])
+    Image.fromarray(np.clip(albedo, 0, 255).astype(np.uint8), "RGB").save(albedo_path, format="PNG", compress_level=PNG_LEVEL)
     del albedo
 
     # Normal map from the height field (OpenGL style, +Y up).
@@ -185,8 +186,8 @@ def make_texture_set(mat, size, out_dir):
     normal[..., 0] = np.clip((-dx * inv * 0.5 + 0.5) * 255.0, 0, 255).astype(np.uint8)
     normal[..., 1] = np.clip((dy * inv * 0.5 + 0.5) * 255.0, 0, 255).astype(np.uint8)
     normal[..., 2] = np.clip((inv * 0.5 + 0.5) * 255.0, 0, 255).astype(np.uint8)
-    normal_path = os.path.join(out_dir, "%s_normal.png" % mat["id"])
-    Image.fromarray(normal, "RGB").save(normal_path, compress_level=PNG_LEVEL)
+    normal_path = os.path.join(out_dir, "%s_normal.pngraw" % mat["id"])
+    Image.fromarray(normal, "RGB").save(normal_path, format="PNG", compress_level=PNG_LEVEL)
     del normal, dx, dy, inv
 
     # Roughness map at half resolution (grayscale).
@@ -195,8 +196,8 @@ def make_texture_set(mat, size, out_dir):
     r_hi = min(1.0, mat["rough"] + 0.18)
     rough = np.clip(r_lo + rough * (r_hi - r_lo), 0.04, 1.0)
     r_img = Image.fromarray((rough * 255.0).astype(np.uint8), "L").resize((max(2, size // 2), max(2, size // 2)), Image.BILINEAR)
-    rough_path = os.path.join(out_dir, "%s_roughness.png" % mat["id"])
-    r_img.save(rough_path, compress_level=PNG_LEVEL)
+    rough_path = os.path.join(out_dir, "%s_roughness.pngraw" % mat["id"])
+    r_img.save(rough_path, format="PNG", compress_level=PNG_LEVEL)
     log("material %s built in %.1fs" % (mat["id"], time.time() - t0))
     return {
         "title": mat["title"],
@@ -250,8 +251,8 @@ def make_sky(out_dir, width):
     arr[sy, sx, 2] = np.minimum(255, bright.astype(np.int32) + 20).astype(np.uint8)
     sky_dir = os.path.join(out_dir, "sky")
     os.makedirs(sky_dir, exist_ok=True)
-    path = os.path.join(sky_dir, "night_sky.png")
-    Image.fromarray(arr, "RGB").save(path, compress_level=PNG_LEVEL)
+    path = os.path.join(sky_dir, "night_sky.pngraw")
+    Image.fromarray(arr, "RGB").save(path, format="PNG", compress_level=PNG_LEVEL)
     log("sky %dx%d built" % (width, height))
     return {"night": {"title": "سماء الجزيرة ليلاً", "file": os.path.relpath(path, OUT).replace(os.sep, "/"), "resolution": width}}
 
@@ -468,11 +469,10 @@ def main():
     os.makedirs(tex_dir, exist_ok=True)
     os.makedirs(aud_dir, exist_ok=True)
     os.makedirs(os.path.join(OUT, "sky"), exist_ok=True)
-    # Raw PNG folders are ignored by the Godot importer (loaded at runtime with
-    # Image.load); audio is imported normally so AudioStreamOggVorbis resources work.
-    for raw_dir in (tex_dir, os.path.join(OUT, "sky")):
-        with open(os.path.join(raw_dir, ".gdignore"), "w") as f:
-            f.write("")
+    # Raw textures use the ".pngraw" extension so the Godot importer leaves them
+    # alone (a .gdignore folder is skipped by the exporter and would not be packed).
+    # They are loaded at runtime with Image.load and packed via export include_filter.
+    # Audio is imported normally so AudioStreamOggVorbis resources work.
 
     manifest = {
         "version": "1.0.0",
