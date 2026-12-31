@@ -5,7 +5,7 @@ config_version=5
 [application]
 
 config/name="Zero Hour: Execution Island"
-config/version="1.0.0"
+config/version="1.1.0"
 config/description="ساعة الصفر: جزيرة الإعدام — لعبة هروب وتعاون ثلاثية الأبعاد لأربعة لاعبين عبر الشبكة المحلية."
 run/main_scene="res://scenes/main_menu/main_menu.tscn"
 config/features=PackedStringArray("4.3", "Mobile")

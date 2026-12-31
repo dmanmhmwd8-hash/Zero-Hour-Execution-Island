@@ -40,6 +40,25 @@ var _security_boost: float = 0.0
 var vfx: VFXManager = null
 var _sea_mesh: Node3D = null
 var _lighthouse_pivot: Node3D = null
+var _models_used: Dictionary = {}  # real model id -> instance count
+## Real CC0 Poly Haven PBR texture used for each generated HD material id.
+const REAL_TEXTURE_FOR_HD: Dictionary = {
+	"sand": "coast_rock",
+	"concrete": "concrete",
+	"rusty_metal": "rusty_metal",
+	"wood_plank": "wood_plank",
+	"wet_stone": "mud",
+	"moss_rock": "moss_rock",
+	"cargo_red": "rusty_metal",
+	"cargo_blue": "rusty_metal",
+}
+## Real GLB/GLTF model used for each escape item pickup.
+const ITEM_MODELS: Dictionary = {
+	"bolt_cutters": {"id": "bolt_cutters", "scale": 0.42, "y": -0.06, "rot": 0.4},
+	"fuel_canister": {"id": "jerrycan", "scale": 0.8, "y": -0.23, "rot": 0.0},
+	"oars_lifejackets": {"id": "life_jacket", "scale": 0.4, "y": -0.02, "rot": 0.5},
+	"boat_key": {"id": "crate_wood", "scale": 0.5, "y": -0.2, "rot": 0.3},
+}
 ## HD materials (generated in CI) mapped to the base color of the procedural material.
 const HD_MATERIAL_COLORS: Dictionary = {
 	"sand": Color(0.2, 0.21, 0.2),
@@ -63,6 +82,7 @@ func _ready() -> void:
 	_build_courtyard()
 	_build_harbor()
 	_build_lighthouse()
+	_decorate_island()
 	_spawn_boat()
 	_spawn_players()
 	_spawn_guards()
@@ -168,6 +188,59 @@ func _hd_material_for(color: Color) -> String:
 	return best
 
 
+func model_usage() -> Dictionary:
+	return _models_used.duplicate()
+
+
+## Spawn a real GLB/GLTF model. When the real asset pack is missing the old
+## procedural box is used instead (visual fallback), and the optional static
+## collider keeps the exact old box so gameplay and AI stay unchanged.
+func _spawn_model(id: String, model_pos: Vector3, rot_y: float = 0.0, scale_f: float = 1.0, col_center: Vector3 = Vector3.INF, col_size: Vector3 = Vector3.ZERO, fallback_color: Color = Color(0.3, 0.26, 0.2), far_fade: float = 0.0) -> Node3D:
+	var inst: Node3D = null
+	if AssetLibrary != null and AssetLibrary.has_method("instantiate_model"):
+		inst = AssetLibrary.instantiate_model(id)
+	if inst == null:
+		if col_size != Vector3.ZERO and col_center != Vector3.INF:
+			return _box(col_center, col_size, fallback_color)
+		var mi := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(0.8, 0.8, 0.8)
+		mi.mesh = box
+		mi.material_override = _mat(fallback_color)
+		add_child(mi)
+		mi.position = model_pos
+		mi.rotation.y = rot_y
+		return mi
+	var holder := Node3D.new()
+	holder.name = "Real_" + id
+	add_child(holder)
+	holder.position = model_pos
+	holder.rotation.y = rot_y
+	inst.scale = Vector3.ONE * scale_f
+	holder.add_child(inst)
+	if far_fade > 0.0:
+		for m in inst.find_children("*", "MeshInstance3D", true, false):
+			(m as MeshInstance3D).visibility_range_end = far_fade
+	if col_size != Vector3.ZERO and col_center != Vector3.INF:
+		var body := StaticBody3D.new()
+		body.name = "Collider"
+		body.collision_layer = 1
+		body.collision_mask = 0
+		var cs := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = col_size
+		cs.shape = shape
+		body.add_child(cs)
+		body.position = col_center - model_pos
+		holder.add_child(body)
+	_models_used[id] = int(_models_used.get(id, 0)) + 1
+	return holder
+
+
+func _real_material_for(hd_id: String) -> String:
+	return String(REAL_TEXTURE_FOR_HD.get(hd_id, ""))
+
+
 func _mat(color: Color, emission: float = 0.0, roughness: float = 0.9) -> StandardMaterial3D:
 	var key := "%s_%.2f_%.2f" % [color.to_html(), emission, roughness]
 	if _materials.has(key):
@@ -180,9 +253,30 @@ func _mat(color: Color, emission: float = 0.0, roughness: float = 0.9) -> Standa
 		m.emission = color
 		m.emission_energy_multiplier = emission
 	else:
-		# Add high-resolution PBR detail when the generated HD pack is present.
+		# Prefer real CC0 PBR textures (Poly Haven) when downloaded, then the
+		# generated HD pack, then the plain color.
 		var hd_id := _hd_material_for(color)
-		if hd_id != "" and AssetLibrary != null and AssetLibrary.available:
+		var real_id := _real_material_for(hd_id)
+		var real_albedo: Texture2D = null
+		if real_id != "" and AssetLibrary != null and AssetLibrary.real_available:
+			real_albedo = AssetLibrary.real_texture(real_id, "albedo", 1024)
+		if real_albedo != null:
+			m.albedo_texture = real_albedo
+			m.albedo_color = color.lightened(0.35)
+			m.uv1_triplanar = true
+			m.uv1_world_triplanar = true
+			m.uv1_scale = Vector3(0.12, 0.12, 0.12)
+			var real_nrm: Texture2D = AssetLibrary.real_texture(real_id, "normal", 1024)
+			if real_nrm != null:
+				m.normal_enabled = true
+				m.normal_texture = real_nrm
+				m.normal_scale = 0.8
+			var real_rough: Texture2D = AssetLibrary.real_texture(real_id, "roughness", 512)
+			if real_rough != null:
+				m.roughness_texture = real_rough
+				m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+				m.roughness = 1.0
+		elif hd_id != "" and AssetLibrary != null and AssetLibrary.available:
 			var albedo: Texture2D = AssetLibrary.load_texture(hd_id, "albedo", 1024)
 			if albedo != null:
 				m.albedo_texture = albedo
@@ -226,8 +320,11 @@ func _box(pos: Vector3, size: Vector3, color: Color, collide: bool = true, emiss
 func _lamp(pos: Vector3, color: Color, energy: float, rng: float, group: String, spot_dir: Vector3 = Vector3.ZERO, with_pole: bool = true) -> void:
 	if with_pole:
 		_box(Vector3(pos.x, 2.2, pos.z), Vector3(0.16, 4.4, 0.16), Color(0.12, 0.13, 0.15))
-		_box(Vector3(pos.x, 4.45, pos.z), Vector3(0.7, 0.12, 0.7), Color(0.16, 0.17, 0.2))
-		_box(Vector3(pos.x, 4.35, pos.z), Vector3(0.5, 0.1, 0.5), color, false, 2.5)
+		if AssetLibrary != null and AssetLibrary.real_available:
+			_spawn_model("lantern", Vector3(pos.x, pos.y - 0.55, pos.z), 0.0, 1.45, Vector3.INF, Vector3.ZERO, Color(0.16, 0.17, 0.2))
+		else:
+			_box(Vector3(pos.x, 4.45, pos.z), Vector3(0.7, 0.12, 0.7), Color(0.16, 0.17, 0.2))
+			_box(Vector3(pos.x, 4.35, pos.z), Vector3(0.5, 0.1, 0.5), color, false, 2.5)
 	var light: Light3D
 	if spot_dir != Vector3.ZERO:
 		var s := SpotLight3D.new()
@@ -303,8 +400,12 @@ func _build_environment() -> void:
 		Vector3(56, 0.3, -34), Vector3(50, 0.3, 42), Vector3(-60, 0.3, 44),
 		Vector3(-72, 0.3, -42), Vector3(20, 0.3, -46), Vector3(30, 0.3, 46),
 	]
+	var rock_i := 0
 	for rp in rock_spots:
-		_box(rp, Vector3(4.0, 1.8, 3.4), Color(0.22, 0.22, 0.24), true, 0.0, 0.95)
+		var rock_id := "rock_cluster" if rock_i % 2 == 0 else "rock_coast"
+		var rock_scale := 1.35 if rock_i % 2 == 0 else 2.3
+		_spawn_model(rock_id, Vector3(rp.x, -0.55, rp.z), float(rock_i) * 1.1, rock_scale, rp, Vector3(4.0, 1.8, 3.4), Color(0.22, 0.22, 0.24), 75.0)
+		rock_i += 1
 
 
 func _room(c: Vector3, s: Vector3, color: Color, door_side: String, gap_pos: float = 0.0) -> void:
@@ -385,8 +486,8 @@ func _build_prison() -> void:
 		area.name = "DoorInteract_" + id
 
 	# Guard desk and a few props inside the corridor.
-	_box(Vector3(-46, 0.45, 4.5), Vector3(2.2, 0.9, 0.9), Color(0.3, 0.24, 0.17))
-	_box(Vector3(-46, 0.5, 3.4), Vector3(0.6, 0.9, 0.6), Color(0.2, 0.22, 0.25))
+	_spawn_model("crate_military", Vector3(-46, 0.05, 4.5), 0.0, 1.75, Vector3(-46, 0.45, 4.5), Vector3(2.2, 0.9, 0.9), Color(0.3, 0.24, 0.17))
+	_spawn_model("barrel_metal", Vector3(-46, 0.05, 3.4), 0.6, 0.95, Vector3(-46, 0.5, 3.4), Vector3(0.6, 0.9, 0.6), Color(0.2, 0.22, 0.25))
 	_lamp(Vector3(-62, 2.9, 0), Color(1.0, 0.88, 0.66), 1.1, 7.0, "prison", Vector3.ZERO, false)
 	_lamp(Vector3(-50, 2.9, 0), Color(1.0, 0.88, 0.66), 1.1, 7.0, "prison", Vector3.ZERO, false)
 
@@ -408,10 +509,11 @@ func _build_courtyard() -> void:
 	# Military vehicles and crates.
 	_box(Vector3(-8, 0.9, -17), Vector3(2.4, 1.8, 4.8), Color(0.22, 0.27, 0.2))
 	_box(Vector3(-15, 0.75, -16), Vector3(2.2, 1.5, 4.0), Color(0.24, 0.28, 0.22))
-	_box(Vector3(22, 0.4, -18), Vector3(1.2, 0.8, 1.2), Color(0.3, 0.26, 0.2))
-	_box(Vector3(23.5, 0.4, -18), Vector3(1.2, 0.8, 1.2), Color(0.3, 0.26, 0.2))
-	_box(Vector3(-36, 0.4, 10), Vector3(1.0, 0.8, 1.0), Color(0.3, 0.26, 0.2))
-	_box(Vector3(-34.5, 0.4, 11.5), Vector3(1.0, 0.8, 1.0), Color(0.32, 0.28, 0.22))
+	_spawn_model("crate_wood", Vector3(22, 0.0, -18), 0.25, 1.35, Vector3(22, 0.4, -18), Vector3(1.2, 0.8, 1.2), Color(0.3, 0.26, 0.2))
+	_spawn_model("crate_old", Vector3(23.5, 0.0, -18), 1.4, 1.0, Vector3(23.5, 0.4, -18), Vector3(1.2, 0.8, 1.2), Color(0.3, 0.26, 0.2))
+	_spawn_model("crate_military", Vector3(-36, 0.0, 10), 0.2, 0.8, Vector3(-36, 0.4, 10), Vector3(1.0, 0.8, 1.0), Color(0.3, 0.26, 0.2))
+	_spawn_model("crate_army", Vector3(-34.5, 0.05, 11.5), 0.9, 0.9, Vector3(-34.5, 0.4, 11.5), Vector3(1.0, 0.8, 1.0), Color(0.32, 0.28, 0.22))
+	_spawn_model("barrels_wood", Vector3(-42.5, 0.05, -3.0), 0.3, 1.05, Vector3(-42.5, 0.55, -3.0), Vector3(0.85, 1.05, 0.85), Color(0.26, 0.21, 0.15))
 
 	# Watchtowers at the corners.
 	_watchtower(Vector3(30, 0, -22))
@@ -426,7 +528,7 @@ func _build_courtyard() -> void:
 	_lamp(Vector3(-40, 4.4, 0), Color(0.85, 0.92, 1.0), 2.2, 22.0, "yard", Vector3(1, -0.45, 0))
 	_lamp(Vector3(29, 4.4, 0), Color(0.85, 0.92, 1.0), 2.2, 22.0, "yard", Vector3(-1, -0.45, 0))
 	# Crate + document marker in the courtyard.
-	_box(Vector3(20, 0.4, 8), Vector3(0.8, 0.8, 0.8), Color(0.3, 0.26, 0.2))
+	_spawn_model("crate_wood", Vector3(20, 0.0, 8), 0.0, 0.85, Vector3(20, 0.4, 8), Vector3(0.8, 0.8, 0.8), Color(0.3, 0.26, 0.2))
 
 
 func _watchtower(base: Vector3) -> void:
@@ -453,19 +555,24 @@ func _build_harbor() -> void:
 	# Containers and crates.
 	_box(Vector3(48, 1.3, -12), Vector3(6, 2.6, 2.6), Color(0.35, 0.2, 0.18))
 	_box(Vector3(48, 1.3, 14), Vector3(6, 2.6, 2.6), Color(0.18, 0.28, 0.35))
-	_box(Vector3(42, 0.45, 0), Vector3(1.0, 0.9, 1.0), Color(0.3, 0.26, 0.2))
-	_box(Vector3(43.2, 0.35, 1.2), Vector3(0.8, 0.7, 0.8), Color(0.32, 0.28, 0.22))
+	_spawn_model("crate_wood", Vector3(42, 0.05, 0), 0.3, 1.1, Vector3(42, 0.45, 0), Vector3(1.0, 0.9, 1.0), Color(0.3, 0.26, 0.2))
+	_spawn_model("barrels_wood", Vector3(43.2, 0.0, 1.2), 1.1, 0.72, Vector3(43.2, 0.35, 1.2), Vector3(0.8, 0.7, 0.8), Color(0.32, 0.28, 0.22))
+	_spawn_model("barrels_wood", Vector3(53.6, 0.3, 5.0), 0.4, 1.05, Vector3.INF, Vector3.ZERO, Color(0.3, 0.26, 0.2))
+	_spawn_model("lifebuoy", Vector3(51.7, 0.95, 3.95), 0.5, 1.1, Vector3.INF, Vector3.ZERO, Color(0.8, 0.25, 0.2))
 	# Document marker inside the harbor office.
-	_box(Vector3(41.3, 0.4, 6.6), Vector3(0.7, 0.7, 0.7), Color(0.3, 0.26, 0.2))
+	_spawn_model("crate_wood", Vector3(41.3, 0.0, 6.6), 0.4, 0.75, Vector3(41.3, 0.4, 6.6), Vector3(0.7, 0.7, 0.7), Color(0.3, 0.26, 0.2))
 	# Document marker inside cell N1.
-	_box(Vector3(-66, 0.4, -7), Vector3(0.6, 0.7, 0.6), Color(0.3, 0.26, 0.2))
+	_spawn_model("crate_army", Vector3(-66, 0.0, -7), 0.2, 0.75, Vector3(-66, 0.4, -7), Vector3(0.6, 0.7, 0.6), Color(0.3, 0.26, 0.2))
 	# Lamps.
 	_lamp(Vector3(36, 4.2, 4), Color(1.0, 0.86, 0.62), 1.6, 15.0, "harbor")
 	_lamp(Vector3(46, 4.2, -4), Color(1.0, 0.86, 0.62), 1.6, 15.0, "harbor")
 	_lamp(Vector3(56, 4.4, 0), Color(0.85, 0.95, 1.0), 2.0, 20.0, "harbor", Vector3(-1, -0.5, 0))
-	# Rocks in the water between the island and the lighthouse.
-	for rock in [Vector3(95, -0.3, 12), Vector3(120, -0.3, 62), Vector3(140, -0.3, 20), Vector3(165, -0.3, 70)]:
-		_box(rock, Vector3(5, 2.2, 4), Color(0.18, 0.18, 0.2))
+	# Real rocks in the water between the island and the lighthouse.
+	var water_rocks: Array[Vector3] = [Vector3(95, -0.3, 12), Vector3(120, -0.3, 62), Vector3(140, -0.3, 20), Vector3(165, -0.3, 70)]
+	var wi := 0
+	for rock in water_rocks:
+		_spawn_model("rock_coast" if wi % 2 == 0 else "rock_boulder", Vector3(rock.x, -0.6, rock.z), float(wi) * 1.7, 2.6, rock, Vector3(5, 2.2, 4), Color(0.18, 0.18, 0.2), 120.0)
+		wi += 1
 
 
 func _build_lighthouse() -> void:
@@ -514,7 +621,12 @@ func _build_lighthouse() -> void:
 	# Landing dock marker.
 	_box(Vector3(183, 0.1, 40), Vector3(4.5, 0.2, 6.5), Color(0.34, 0.27, 0.18))
 	_box(Vector3(181.5, 1.0, 40), Vector3(0.2, 2.0, 0.2), Color(0.3, 0.32, 0.34))
-	_box(Vector3(181.5, 2.1, 40), Vector3(0.5, 0.4, 0.5), Color(1.0, 0.85, 0.4), false, 2.0)
+	if AssetLibrary != null and AssetLibrary.real_available:
+		_spawn_model("lantern", Vector3(181.5, 2.0, 40), 0.0, 1.2, Vector3.INF, Vector3.ZERO, Color(1.0, 0.85, 0.4))
+	else:
+		_box(Vector3(181.5, 2.1, 40), Vector3(0.5, 0.4, 0.5), Color(1.0, 0.85, 0.4), false, 2.0)
+	_lamp(Vector3(181.5, 2.3, 40), Color(1.0, 0.85, 0.4), 1.2, 9.0, "lighthouse", Vector3.ZERO, false)
+	_spawn_model("rock_cluster", Vector3(200.5, 0.0, 50.0), 1.2, 1.3, Vector3.INF, Vector3.ZERO, Color(0.22, 0.22, 0.24), 80.0)
 
 
 # ===========================================================================
@@ -653,17 +765,63 @@ func _spawn_items() -> void:
 		_create_item_node(id, candidates[pick], false)
 
 
+func _decorate_island() -> void:
+	# Real CC0 trees, shrubs, ferns, grass tufts and coastal rocks.
+	var trees: Array = [
+		["dry_tree", Vector3(-40, 0.0, 38), 0.4, 1.4], ["dry_tree", Vector3(14, 0.0, 39), 2.1, 1.2],
+		["dead_tree", Vector3(38, 0.1, -33), 0.9, 1.5], ["dead_tree", Vector3(-68, 0.1, 28), 2.4, 1.6],
+		["tree_stump", Vector3(-20, 0.05, -36), 0.5, 1.3], ["tree_stump", Vector3(34, 0.05, 30), 1.8, 1.2],
+		["dry_tree", Vector3(-72, 0.0, -18), 3.3, 1.5], ["dry_tree", Vector3(46, 0.0, 20), 1.0, 1.1],
+	]
+	for t in trees:
+		_spawn_model(String(t[0]), t[1], float(t[2]), float(t[3]), Vector3.INF, Vector3.ZERO, Color(0.24, 0.2, 0.15), 75.0)
+	var plants: Array = [
+		["shrub", Vector3(-33, 0.0, 26), 0.2, 2.2], ["shrub", Vector3(-12, 0.0, 27), 1.1, 1.8],
+		["shrub", Vector3(9, 0.0, -27), 2.0, 2.4], ["shrub", Vector3(24, 0.0, 27), 0.7, 2.1],
+		["shrub", Vector3(-50, 0.0, -32), 1.4, 2.0], ["shrub", Vector3(40, 0.0, -12), 0.3, 1.9],
+		["fern", Vector3(-25, 0.0, 34), 0.4, 1.8], ["fern", Vector3(18, 0.0, -36), 2.2, 2.0],
+		["fern", Vector3(-66, 0.0, 38), 1.0, 1.9], ["fern", Vector3(44, 0.0, 34), 2.7, 1.7],
+		["grass_tuft", Vector3(-30, 0.0, 30), 0.0, 3.2], ["grass_tuft", Vector3(-8, 0.0, 30), 1.3, 3.8],
+		["grass_tuft", Vector3(16, 0.0, 30), 0.8, 3.4], ["grass_tuft", Vector3(37, 0.0, -27), 2.4, 3.6],
+		["grass_tuft", Vector3(-52, 0.0, 27), 1.9, 3.3], ["grass_tuft", Vector3(-60, 0.0, -35), 0.5, 3.5],
+	]
+	for s in plants:
+		_spawn_model(String(s[0]), s[1], float(s[2]), float(s[3]), Vector3.INF, Vector3.ZERO, Color(0.18, 0.25, 0.14), 55.0)
+	var rocks: Array = [
+		["rock_boulder", Vector3(48, -0.2, -30), 0.7, 1.8], ["rock_coast", Vector3(-64, -0.1, 42), 2.1, 1.6],
+		["rock_boulder", Vector3(-62, -0.2, -28), 1.6, 1.5], ["rock_coast", Vector3(26, -0.2, 43), 0.4, 1.9],
+		["rock_cluster", Vector3(-34, -0.4, -42), 1.2, 1.5], ["rock_boulder", Vector3(40, -0.2, 40), 2.8, 1.6],
+		["rock_coast", Vector3(193, 0.0, 32), 0.6, 1.4], ["rock_boulder", Vector3(222, 0.0, 60), 1.9, 1.5],
+		["rock_cluster", Vector3(190, -0.1, 63), 2.3, 1.2],
+	]
+	for r in rocks:
+		_spawn_model(String(r[0]), r[1], float(r[2]), float(r[3]), Vector3.INF, Vector3.ZERO, Color(0.22, 0.22, 0.24), 80.0)
+	# A beached old shipwreck near the lighthouse shore (decorative landmark).
+	_spawn_model("boat", Vector3(166, -1.0, 64), 0.9, 0.32, Vector3.INF, Vector3.ZERO, Color(0.2, 0.17, 0.13), 110.0)
+
+
 func _create_item_node(item_id: String, pos: Vector3, dropped: bool) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Item_%s_%d" % [item_id, Time.get_ticks_msec()]
 	add_child(root)
 	root.position = pos
-	var mi := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.42, 0.42, 0.42)
-	mi.mesh = mesh
-	mi.material_override = _mat(ItemCatalog.color(item_id), 0.6, 0.5)
-	root.add_child(mi)
+	var spec: Dictionary = ITEM_MODELS.get(item_id, {})
+	var model_node: Node3D = null
+	if not spec.is_empty() and AssetLibrary != null and AssetLibrary.real_available:
+		model_node = AssetLibrary.instantiate_model(String(spec["id"]))
+	if model_node != null:
+		model_node.scale = Vector3.ONE * float(spec["scale"])
+		model_node.position = Vector3(0, float(spec["y"]), 0)
+		model_node.rotation.y = float(spec["rot"])
+		root.add_child(model_node)
+		_models_used[String(spec["id"])] = int(_models_used.get(String(spec["id"]), 0)) + 1
+	else:
+		var mi := MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(0.42, 0.42, 0.42)
+		mi.mesh = mesh
+		mi.material_override = _mat(ItemCatalog.color(item_id), 0.6, 0.5)
+		root.add_child(mi)
 	var area := Interactable.new()
 	area.collision_layer = 2
 	area.collision_mask = 0

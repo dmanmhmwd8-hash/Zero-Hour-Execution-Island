@@ -5,11 +5,14 @@
 # 1) فحص تحميل المشروع وترجمة كل السكربتات (بدون أخطاء)
 godot --headless --path . --import
 
-# 2) اختبارات المنطق (119 فحصاً)
+# 2) اختبارات المنطق (137 فحصاً)
 godot --headless --path . res://tests/test_runner.tscn
 
 # 3) فحص حزمة HD (يتطلب توليدها أولاً: python tools/generate_hd_assets.py)
 godot --headless --path . res://tests/hd_assets_check.tscn
+
+# 3ب) فحص الأصول الحقيقية (يتطلب تنزيلها أولاً: python tools/fetch_real_assets.py)
+godot --headless --path . res://tests/real_assets_check.tscn
 
 # 4) اختبار LAN بين عمليتين على نفس الجهاز
 godot --headless --path . res://tests/lan_smoke.tscn -- host &
@@ -36,12 +39,18 @@ godot --headless --path . res://tests/lan_smoke.tscn -- client
 ## اختبار حزمة HD (`tests/hd_assets_check.tscn`)
 يتأكد من: وجود `manifest.json`، تحميل الخامات PBR فعلياً (ألبيدو + نرمال)، تحميل السماء، تحميل 8 مقاطع موسيقى و5 حلقات بيئة كمصادر صوتية مستوردة، وإنشاء مواد ثلاثية الأبعاد منها. يطبع `HD CHECK PASSED` عند النجاح، ويُشغَّل في CI قبل التصدير.
 
-## نتائج آخر تشغيل (CI — التشغيل 52969858644)
+## اختبارات الأصول الحقيقية (v1.1.0)
+- `_test_real_assets` داخل `tests/test_runner.gd` (18 فحصاً): وجود واجهة المكتبة، الأمان عند غياب أي أصل (null)، قبول manifest صالح ورفض التالف، قوائم المجسمات والشخصيات والخامات والخلفيات، خريطة نماذج العناصر الأربعة، وخرائط الخامات الحقيقية.
+- `tests/real_assets_check.tscn`: يتحقق من 26 مجسماً (كلها تُنشأ وفيها شبكات)، شخصيتا اللعب والحراس والحركات (Idle/Walking_A/Running_A/Lie_Idle)، 8 خامات × 3 خرائط (ألبيدو/نرمال/خشونة)، 4 خلفيات، ثم يُنشئ عالم اللعبة فعلياً ويتأكد من استخدام 18+ نوع مجسم و40+ نسخة ومن أن اللاعبين والحراس يستخدمون الشخصيات الحقيقية.
+- في CI: تحقق إضافي من وجود 26+ ملف أصول حقيقية داخل APK ومن وجود رموز المجسمات/الشخصيات/الخلفيات في حزمة التصدير.
+
+## نتائج آخر تشغيل (CI — v1.0.0، التشغيل 52969858644)
 - استيراد headless: 0 أخطاء سكربت.
 - `TESTS: 119 passed, 0 failed`.
 - `HD CHECK: materials=4 music=8 ambience=5 albedo=true normal=true sky=true music_stream=true ambient_stream=true` ثم `HD CHECK PASSED`.
 - إقلاع القائمة الرئيسية: 0 أخطاء.
 - `apksigner verify`: Verifies (v1/v2/v3) و`aapt2 dump badging`: package `com.zerohour.executionisland`، versionName `1.0.0`، native-code `arm64-v8a`.
+- نتائج v1.1.0 تُسجَّل في `build_info.txt` بعد بناء الإصدار الجديد.
 
 ## اختبار LAN (عمليتان)
 تم تشغيله بنجاح في بيئة التطوير (Linux headless) على نسخة v1.0.0:

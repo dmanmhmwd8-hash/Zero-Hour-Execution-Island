@@ -1,0 +1,65 @@
+{
+  "_comment": "Curated list of real CC0 assets. Used only with fetch_real_assets.py --update-lock; CI downloads from the pinned lock file.",
+  "models": {
+    "rock_cluster": {"polyhaven": "rock_moss_set_01"},
+    "rock_boulder": {"polyhaven": "boulder_01"},
+    "rock_coast": {"polyhaven": "namaqualand_boulder_02"},
+    "dead_tree": {"polyhaven": "dead_tree_trunk"},
+    "tree_stump": {"polyhaven": "tree_stump_01"},
+    "dry_tree": {"polyhaven": "quiver_tree_01"},
+    "shrub": {"polyhaven": "shrub_03"},
+    "fern": {"polyhaven": "fern_02"},
+    "grass_tuft": {"polyhaven": "grass_medium_01"},
+    "crate_wood": {"polyhaven": "wooden_crate_01"},
+    "crate_old": {"polyhaven": "wooden_crate_02"},
+    "crate_military": {"polyhaven": "wooden_military_crate"},
+    "crate_army": {"polyhaven": "old_military_crate"},
+    "barrels_wood": {"polyhaven": "wooden_barrels_01"},
+    "barrel_metal": {"polyhaven": "barrel_03"},
+    "lantern": {"polyhaven": "wooden_lantern_01"},
+    "jerrycan": {"polyhaven": "metal_jerrycan"},
+    "lifebuoy": {"polyhaven": "lifebuoy"},
+    "life_jacket": {"polyhaven": "life_jacket"},
+    "ammo_box": {"polyhaven": "ammo_box"},
+    "bolt_cutters": {"polyhaven": "bolt_cutters_01"},
+    "barrier": {"polyhaven": "concrete_road_barrier"},
+    "gate_iron": {"polyhaven": "large_iron_gate"},
+    "pier": {"polyhaven": "modular_wooden_pier"},
+    "boat": {"polyhaven": "dutch_ship_medium"},
+    "work_light": {"polyhaven": "flood_lights"}
+  },
+  "characters": {
+    "player": {
+      "url": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Characters/gltf/Rogue.glb",
+      "path": "Rogue.glb",
+      "asset_id": "KayKit-Character-Pack-Adventures-1.0/Rogue",
+      "page": "https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0",
+      "author": "Kay Lousberg (KayKit)",
+      "license": "CC0-1.0"
+    },
+    "guard": {
+      "url": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Characters/gltf/Knight.glb",
+      "path": "Knight.glb",
+      "asset_id": "KayKit-Character-Pack-Adventures-1.0/Knight",
+      "page": "https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0",
+      "author": "Kay Lousberg (KayKit)",
+      "license": "CC0-1.0"
+    }
+  },
+  "textures": {
+    "sand": {"polyhaven": "coast_sand_01"},
+    "concrete": {"polyhaven": "concrete_wall_001"},
+    "rusty_metal": {"polyhaven": "worn_corrugated_iron"},
+    "wood_plank": {"polyhaven": "weathered_brown_planks"},
+    "moss_rock": {"polyhaven": "mossy_rock"},
+    "grass": {"polyhaven": "grass_ground"},
+    "mud": {"polyhaven": "brown_mud_03"},
+    "coast_rock": {"polyhaven": "coast_land_rocks_01"}
+  },
+  "ui": {
+    "menu_bg": {"polyhaven": "dikhololo_night", "width": 1920},
+    "loading_bg": {"polyhaven": "alkantstrand_dawn", "width": 1920},
+    "results_bg": {"polyhaven": "alkantstrand_sunset", "width": 1920},
+    "fail_bg": {"polyhaven": "wasteland_clouds_puresky", "width": 1920}
+  }
+}

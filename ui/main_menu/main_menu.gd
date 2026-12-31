@@ -18,14 +18,31 @@ func _ready() -> void:
 
 
 func _build() -> void:
-	var bg := ColorRect.new()
-	bg.color = Color(0.025, 0.035, 0.055)
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(bg)
+	# Real CC0 night panorama (Poly Haven) behind the Arabic menu, with a dark
+	# shade so the gold and white text stays readable.
+	var bg_tex: Texture2D = AssetLibrary.real_ui_texture("menu_bg", 1920) if AssetLibrary != null else null
+	if bg_tex != null:
+		var bg_img := TextureRect.new()
+		bg_img.texture = bg_tex
+		bg_img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		bg_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		bg_img.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		bg_img.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(bg_img)
+		var shade := ColorRect.new()
+		shade.color = Color(0.01, 0.02, 0.04, 0.58)
+		shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(shade)
+	else:
+		var bg := ColorRect.new()
+		bg.color = Color(0.025, 0.035, 0.055)
+		bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		add_child(bg)
 
 	# A subtle top glow to suggest the lighthouse on a dark horizon.
 	var glow := ColorRect.new()
-	glow.color = Color(0.1, 0.12, 0.16, 0.55)
+	glow.color = Color(0.1, 0.12, 0.16, 0.3)
 	glow.anchor_left = 0.0
 	glow.anchor_top = 0.0
 	glow.anchor_right = 1.0
@@ -62,6 +79,13 @@ func _build() -> void:
 	hd_label.add_theme_font_size_override("font_size", 16)
 	hd_label.add_theme_color_override("font_color", Color(0.55, 0.72, 0.68))
 	root.add_child(hd_label)
+
+	var credits := Label.new()
+	credits.text = "مجسمات وخامات وصور حقيقية برخصة CC0 — Poly Haven و KayKit (Kay Lousberg)"
+	credits.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	credits.add_theme_font_size_override("font_size", 15)
+	credits.add_theme_color_override("font_color", Color(0.62, 0.68, 0.74))
+	root.add_child(credits)
 
 	var spacer := Control.new()
 	spacer.custom_minimum_size = Vector2(0, 18)
@@ -100,7 +124,7 @@ func _build() -> void:
 	buttons.add_child(quit_btn)
 
 	var footer := Label.new()
-	footer.text = "الإصدار 1.0.0 — أربعة سجناء. سبعة أيام. قارب واحد. الهروب من جزيرة الإعدام."
+	footer.text = "الإصدار 1.1.0 — أربعة سجناء. سبعة أيام. قارب واحد. الهروب من جزيرة الإعدام."
 	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	footer.add_theme_font_size_override("font_size", 18)
 	footer.add_theme_color_override("font_color", Color(0.6, 0.66, 0.74))

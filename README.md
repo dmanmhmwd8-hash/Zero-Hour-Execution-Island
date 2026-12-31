@@ -6,7 +6,7 @@
 
 أربعة سجناء محكوم عليهم بالإعدام داخل سجن عسكري على جزيرة صخرية معزولة وسط البحر. أمامهم سبعة أيام: ستة أيام للاستكشاف والتخطيط والتحضير، واليوم السابع لتنفيذ الهروب بقارب نجاة إلى البر قرب المنارة.
 
-**الإصدار الحالي: v1.0.0** — راجع [CHANGELOG.md](CHANGELOG.md) وخطة التطوير [documentation/v1_plan.md](documentation/v1_plan.md).
+**الإصدار الحالي: v1.1.0** — راجع [CHANGELOG.md](CHANGELOG.md) و[documentation/assets.md](documentation/assets.md) وخطة التطوير [documentation/v1_plan.md](documentation/v1_plan.md).
 
 ---
 
@@ -27,6 +27,7 @@
 - **عناصر هروب أربعة** بمواقع متغيرة عبر بذرة مشتركة يتحكم بها المضيف: مقص حديد، جالون وقود، مجاديف وسترات نجاة، مفتاح القارب.
 - **قارب RHIB** بوقود وحرارة محرك وتسرب مياه وأمواج وأدوار تعاونية (سائق، ملاح، فني، مسؤول إنقاذ).
 - **حزمة أصول HD (v1.0.0)**: خامات PBR بدقة 4K، سماء ليلية بانورامية 8K، 8 مقاطع موسيقى، و5 حلقات صوت بيئة — تُولَّد داخل GitHub Actions وتُدمج في APK. عند غيابها تعمل اللعبة ببديل إجرائي كامل.
+- **مجسمات وخامات وصور حقيقية (v1.1.0)**: 26 مجسماً ثلاثي الأبعاد و8 خامات PBR و4 خلفيات بانورامية حقيقية من Poly Haven، وشخصيتان مجسّمتان (لاعب وحارس) بهيكل عظمي وحركات من KayKit — كلها برخصة CC0 1.0 Universal. تُنزَّل وقت البناء من روابط ثابتة مع تحقق SHA-256 وتُدمج في APK؛ المستودع يبقى خفيفاً. السجل في [assets/credits.md](assets/credits.md) و[documentation/assets.md](documentation/assets.md).
 - **صوت ومؤثرات (v1.0.0)**: ناقلات Music / SFX / Ambience، تلاشي متقاطع للموسيقى، خطوات أقدام، رعد، صفارات، برك جسيمات (غبار، شرر، دخان، رشاش، مطر) بميزانية حسب الجودة.
 - **واجهة عربية كاملة** بخط Noto Sans Arabic، مع شاشات فوز وفشل عربية وواجهة RTL.
 - **إعدادات رسومية وصوتية وتحكم** مع حفظ محلي موثوق وملفات تعريف للجودة (منخفضة/متوسطة/عالية).
@@ -44,6 +45,7 @@
 | الواجهة | Control/CanvasLayer برمجياً، خط Noto Sans Arabic (OFL) |
 | الصوت | `AudioManager` متعدد الناقلات + حزمة HD (OGG مستورد) + بديل إجرائي |
 | المؤثرات | `VfxManager` (برك جسيمات) + خامات PBR مولّدة في CI |
+| الأصول الحقيقية | Poly Haven (CC0): مجسمات GLTF 1K، خامات 2K، بانورامات HDRI — KayKit (CC0): GLB بشخصيات مجسّمة |
 | الحفظ | JSON محلي في `user://zhei_save.json` |
 
 ---
@@ -65,10 +67,11 @@
 
 ## طريقة إنشاء APK
 
-البناء الرسمي يتم آلياً عبر GitHub Actions (`.github/workflows/build_apk.yml`): توليد حزمة HD، استيراد، اختبارات، تصدير `--export-release` بمفتاح إصدار مؤقت، تحقق `apksigner`/`aapt2`/الحجم، ثم نشر Release. التفاصيل في [documentation/android_export.md](documentation/android_export.md).
+البناء الرسمي يتم آلياً عبر GitHub Actions (`.github/workflows/build_apk.yml`): تنزيل الأصول الحقيقية والتحقق منها، توليد حزمة HD، استيراد، اختبارات وفحوص الأصول، تصدير `--export-release` بمفتاح إصدار مؤقت، تحقق `apksigner`/`aapt2`/الحجم، ثم نشر Release. التفاصيل في [documentation/android_export.md](documentation/android_export.md) و[documentation/assets.md](documentation/assets.md).
 
 ```bash
-python tools/generate_hd_assets.py   # يتطلب numpy + pillow + soundfile (اختياري: بدونه يعمل اللعب بالوضع الأساسي)
+python tools/fetch_real_assets.py           # تنزيل الأصول الحقيقية CC0 والتحقق من SHA-256
+python tools/generate_hd_assets.py          # يتطلب numpy + pillow + soundfile (اختياري: بدونه يعمل اللعب بالوضع الأساسي)
 godot --headless --path . --import
 godot --headless --path . --export-release "Android" build/ZeroHourExecutionIsland.apk
 ```
@@ -87,10 +90,19 @@ godot --headless --path . --export-release "Android" build/ZeroHourExecutionIsla
 | 8. القارب والبحر | ✅ |
 | 9. السينما والصوت | ✅ صوت متعدد الناقلات وموسيقى HD وبيئة؛ ⚠️ لا مشاهد سينمائية مخصصة |
 | 10. تحسين Android | ✅ ملفات تعريف جودة ولياقة ومؤثرات بميزانية؛ ⚠️ القياس على جهاز حقيقي لم يحدث |
-| 11. اختبارات نهائية | ✅ 119 فحص منطق + فحص HD + LAN بعمليتين؛ ⚠️ لا اختبار لعب بشري |
-| 12. APK وGitHub Release | ✅ v1.0.0 (راجع «حالة التصدير») |
+| 11. اختبارات نهائية | ✅ 137 فحص منطق + فحص HD + فحص الأصول الحقيقية + LAN بعمليتين؛ ⚠️ لا اختبار لعب بشري |
+| 12. أصول حقيقية (مجسمات/خامات/صور CC0) | ✅ v1.1.0 (راجع `documentation/assets.md`) |
+| 13. APK وGitHub Release | ✅ v1.1.0 (راجع «حالة التصدير») |
 
-## حالة التصدير وAPK — v1.0.0
+## حالة التصدير وAPK — v1.1.0
+
+- الإصدار الحالي **v1.1.0** منشور في صفحة **Releases**: https://github.com/dmanmhmwd8-hash/Zero-Hour-Execution-Island/releases/tag/v1.1.0 (الحجم والتجزئة النهائيان في `build_info.txt` ووصف الإصدار).
+- يحتوي APK حزمة HD كاملة + الأصول الحقيقية CC0 (26 مجسماً، شخصيتان، 8 خامات PBR، 4 خلفيات بانورامية) + السكربتات والمشاهد وخط Noto Sans Arabic.
+- package `com.zerohour.executionisland`، versionCode 3، versionName `1.1.0`، ARM64، موقّع بمفتاح إصدار مؤقت يُنشأ داخل CI.
+- **لم يُثبَّت APK ولم يُختبر على جهاز Android حقيقي بعد**؛ أزل أي نسخة أقدم (المفتاح مختلف) قبل التثبيت.
+- تفاصيل v1.0.0 السابقة محفوظة في تاريخ الإصدارات و`CHANGELOG.md`.
+
+## حالة التصدير وAPK — v1.0.0 (سابق)
 
 - الإصدار النهائي **v1.0.0** منشور في صفحة **Releases**: https://github.com/dmanmhmwd8-hash/Zero-Hour-Execution-Island/releases/tag/v1.0.0
 - الملف: `ZeroHourExecutionIsland.apk` — الحجم **470,675,922 بايت (470.7 ميجابايت تقريباً)**، package `com.zerohour.executionisland`، versionCode 2، versionName `1.0.0`، ARM64، minSdk 21، targetSdk 34.
@@ -106,6 +118,8 @@ godot --headless --path . --export-release "Android" build/ZeroHourExecutionIsla
 ## الوثائق
 
 - [documentation/v1_plan.md](documentation/v1_plan.md) — خطة v1.0.0 والأنظمة وخط أنابيب الأصول
+- [documentation/assets.md](documentation/assets.md) — الأصول الحقيقية CC0 وطريقة تنزيلها ودمجها
+- [assets/credits.md](assets/credits.md) — سجل المجسمات والخامات والصور ومصادرها ورخصها
 - [documentation/architecture.md](documentation/architecture.md)
 - [documentation/networking.md](documentation/networking.md)
 - [documentation/gameplay.md](documentation/gameplay.md)

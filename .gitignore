@@ -25,6 +25,8 @@ key.properties
 
 # HD asset pack (generated in CI by tools/generate_hd_assets.py, shipped in the APK)
 assets/hd/
+# Real CC0 asset pack (downloaded in CI by tools/fetch_real_assets.py, shipped in the APK)
+assets/real/
 
 # Tools and editable caches
 .tools/

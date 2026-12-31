@@ -35,6 +35,7 @@ func _run() -> void:
 	_test_audio_system()
 	_test_vfx_manager()
 	_test_save_migration()
+	_test_real_assets()
 
 
 func _test_campaign_timings() -> void:
@@ -265,6 +266,37 @@ func _test_vfx_manager() -> void:
 	fx.set_quality("high")
 	check(is_equal_approx(fx.budget(), 1.0), "high quality gives the full particle budget")
 	fx.queue_free()
+
+
+func _test_real_assets() -> void:
+	var was_real: bool = AssetLibrary.real_available
+	check(AssetLibrary.has_method("instantiate_model") and AssetLibrary.has_method("instantiate_character"), "real asset library API exists")
+	check(AssetLibrary.has_method("real_texture") and AssetLibrary.has_method("real_ui_texture"), "real texture and background API exists")
+	check(AssetLibrary.instantiate_model("missing_model") == null, "missing real model returns null for procedural fallback")
+	check(AssetLibrary.instantiate_character("missing_character") == null, "missing real character returns null for procedural fallback")
+	check(AssetLibrary.real_texture("missing_texture", "albedo", 128) == null, "missing real texture returns null for procedural fallback")
+	check(AssetLibrary.real_ui_texture("missing_bg", 128) == null, "missing real background returns null for procedural fallback")
+	var sample := '{"version":"test","models":{"crate_wood":{"file":"models/wooden_crate_01/wooden_crate_01_1k.gltf"}},"characters":{"player":{"file":"characters/Rogue.glb"},"guard":{"file":"characters/Knight.glb"}},"textures":{"sand":{"albedo":"textures/sand/sand_albedo.jpgraw","normal":"textures/sand/sand_normal.jpgraw","roughness":"textures/sand/sand_roughness.jpgraw"}},"ui":{"menu_bg":{"file":"ui/menu_bg.jpgraw"}}}'
+	check(AssetLibrary.parse_real_manifest(sample) and AssetLibrary.real_available, "a valid real asset manifest enables the pack")
+	check(AssetLibrary.real_model_ids().has("crate_wood"), "real models are listed from the manifest")
+	check(AssetLibrary.real_character_ids().has("player") and AssetLibrary.real_character_ids().has("guard"), "real characters are listed from the manifest")
+	check(AssetLibrary.real_texture_ids().has("sand") and AssetLibrary.real_ui_ids().has("menu_bg"), "real textures and backgrounds are listed from the manifest")
+	check(AssetLibrary.real_has("models", "crate_wood") and not AssetLibrary.real_has("models", "nope"), "real asset lookup reports membership")
+	check(AssetLibrary.real_texture_path("__missing__", "albedo") == "" and AssetLibrary.real_ui_path("__missing__") == "", "missing real paths resolve to empty instead of failing")
+	check(AssetLibrary.real_model_path("missing_model") == "", "missing real model path resolves to empty")
+	check(not AssetLibrary.parse_real_manifest("not json"), "a broken real manifest is rejected safely")
+	check(not AssetLibrary.real_available, "a broken real manifest disables the real pack")
+	AssetLibrary.reload()
+	check(AssetLibrary.real_available == was_real, "real asset library state is restored after the test")
+	var gw_consts: Dictionary = load("res://scripts/environment/game_world.gd").get_script_constant_map()
+	var item_models: Dictionary = gw_consts.get("ITEM_MODELS", {})
+	var all_mapped := item_models.size() == ItemCatalog.REQUIRED_ITEMS.size()
+	for rid in ItemCatalog.REQUIRED_ITEMS:
+		if not item_models.has(rid) or String(item_models[rid].get("id", "")) == "":
+			all_mapped = false
+	check(all_mapped, "every escape item has a real model mapping")
+	var real_tex_map: Dictionary = gw_consts.get("REAL_TEXTURE_FOR_HD", {})
+	check(real_tex_map.size() >= 6, "procedural materials map to real PBR textures")
 
 
 func _test_save_migration() -> void:

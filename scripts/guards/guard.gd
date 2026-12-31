@@ -35,9 +35,11 @@ var _lost_timer: float = 0.0
 var _vision_modifier: float = 1.0
 var difficulty_scale: float = 1.0
 
-var body_mesh: MeshInstance3D
+var body_mesh: Node3D
 var torch: SpotLight3D
 var state_label: Label3D
+var _guard_anim: AnimationPlayer = null
+var _guard_anim_name: String = ""
 
 
 func setup(id: int, path_points: Array[Vector3], scale_factor: float) -> void:
@@ -66,30 +68,44 @@ func _build_nodes() -> void:
 	col.position = Vector3(0, 0.92, 0)
 	add_child(col)
 
-	body_mesh = MeshInstance3D.new()
-	var capsule := CapsuleMesh.new()
-	capsule.radius = 0.36
-	capsule.height = 1.8
-	body_mesh.mesh = capsule
-	body_mesh.position = Vector3(0, 0.92, 0)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.13, 0.17, 0.24)
-	mat.roughness = 0.8
-	body_mesh.material_override = mat
-	add_child(body_mesh)
+	# Real CC0 KayKit Knight model as the prison guard, with a cold tint so it
+	# reads as a military guard at night. Falls back to the old capsule.
+	var guard_model: Node3D = null
+	if AssetLibrary != null and AssetLibrary.real_available and AssetLibrary.real_has("characters", "guard"):
+		guard_model = AssetLibrary.instantiate_character("guard", 1.92, Color(0.72, 0.8, 0.95))
+	if guard_model != null:
+		body_mesh = guard_model
+		add_child(guard_model)
+		_guard_anim = guard_model.get_meta("animation_player", null) as AnimationPlayer
+		if _guard_anim != null:
+			_guard_anim.play("Idle")
+			_guard_anim_name = "Idle"
+	else:
+		var fallback := MeshInstance3D.new()
+		var capsule := CapsuleMesh.new()
+		capsule.radius = 0.36
+		capsule.height = 1.8
+		fallback.mesh = capsule
+		fallback.position = Vector3(0, 0.92, 0)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.13, 0.17, 0.24)
+		mat.roughness = 0.8
+		fallback.material_override = mat
+		add_child(fallback)
+		body_mesh = fallback
 
-	# Cap so guards read as military at a distance.
-	var cap := MeshInstance3D.new()
-	var cap_mesh := CylinderMesh.new()
-	cap_mesh.top_radius = 0.2
-	cap_mesh.bottom_radius = 0.24
-	cap_mesh.height = 0.16
-	cap.mesh = cap_mesh
-	cap.position = Vector3(0, 1.86, 0)
-	var cap_mat := StandardMaterial3D.new()
-	cap_mat.albedo_color = Color(0.08, 0.1, 0.14)
-	cap.material_override = cap_mat
-	add_child(cap)
+		# Cap so guards read as military at a distance.
+		var cap := MeshInstance3D.new()
+		var cap_mesh := CylinderMesh.new()
+		cap_mesh.top_radius = 0.2
+		cap_mesh.bottom_radius = 0.24
+		cap_mesh.height = 0.16
+		cap.mesh = cap_mesh
+		cap.position = Vector3(0, 1.86, 0)
+		var cap_mat := StandardMaterial3D.new()
+		cap_mat.albedo_color = Color(0.08, 0.1, 0.14)
+		cap.material_override = cap_mat
+		add_child(cap)
 
 	torch = SpotLight3D.new()
 	torch.position = Vector3(0.25, 1.4, -0.3)
@@ -108,6 +124,20 @@ func _build_nodes() -> void:
 	state_label.modulate = Color(1.0, 0.85, 0.5)
 	state_label.visible = false
 	add_child(state_label)
+
+
+func _process(_delta: float) -> void:
+	if _guard_anim == null:
+		return
+	var moving := Vector2(velocity.x, velocity.z).length() > 0.3
+	var target := "Idle"
+	if state == State.CHASE and moving:
+		target = "Running_A"
+	elif moving:
+		target = "Walking_A"
+	if target != _guard_anim_name and _guard_anim.has_animation(target):
+		_guard_anim.play(target, 0.15)
+		_guard_anim_name = target
 
 
 func _physics_process(delta: float) -> void:

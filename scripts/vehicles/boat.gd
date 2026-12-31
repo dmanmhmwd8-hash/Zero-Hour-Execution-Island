@@ -119,6 +119,20 @@ func _build_nodes() -> void:
 	_beacon.omni_range = 8.0
 	add_child(_beacon)
 
+	# Real CC0 props on the RHIB: a lifebuoy and a storm lantern.
+	if AssetLibrary != null and AssetLibrary.real_available:
+		var buoy: Node3D = AssetLibrary.instantiate_model("lifebuoy")
+		if buoy != null:
+			buoy.scale = Vector3.ONE * 0.55
+			buoy.position = Vector3(1.05, 0.85, 1.45)
+			buoy.rotation_degrees = Vector3(0, 90, 0)
+			add_child(buoy)
+		var lantern_model: Node3D = AssetLibrary.instantiate_model("lantern")
+		if lantern_model != null:
+			lantern_model.scale = Vector3.ONE * 0.85
+			lantern_model.position = Vector3(0, 1.05, -1.65)
+			add_child(lantern_model)
+
 	# A subtle navigation light so teammates find the boat at night.
 	var nav := OmniLight3D.new()
 	nav.position = Vector3(0, 1.4, -1.2)

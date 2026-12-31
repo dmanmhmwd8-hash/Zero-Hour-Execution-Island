@@ -19,8 +19,19 @@ func _ready() -> void:
 	_root.visible = false
 	add_child(_root)
 
+	# Real CC0 storm-cloud panorama (Poly Haven) behind the failure panel.
+	var bg_tex: Texture2D = AssetLibrary.real_ui_texture("fail_bg", 1920) if AssetLibrary != null else null
+	if bg_tex != null:
+		var bg_img := TextureRect.new()
+		bg_img.texture = bg_tex
+		bg_img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		bg_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		bg_img.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		bg_img.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_root.add_child(bg_img)
+
 	var dim := ColorRect.new()
-	dim.color = Color(0.02, 0.02, 0.03, 0.82)
+	dim.color = Color(0.02, 0.02, 0.03, 0.52 if bg_tex != null else 0.82)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(dim)
 

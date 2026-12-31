@@ -31,10 +31,26 @@ func _ready() -> void:
 
 
 func _build() -> void:
-	var bg := ColorRect.new()
-	bg.color = Color(0.03, 0.04, 0.06)
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(bg)
+	# Real CC0 coastal dawn panorama (Poly Haven) as the loading/lobby backdrop.
+	var bg_tex: Texture2D = AssetLibrary.real_ui_texture("loading_bg", 1920) if AssetLibrary != null else null
+	if bg_tex != null:
+		var bg_img := TextureRect.new()
+		bg_img.texture = bg_tex
+		bg_img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		bg_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		bg_img.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		bg_img.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(bg_img)
+		var shade := ColorRect.new()
+		shade.color = Color(0.01, 0.02, 0.04, 0.52)
+		shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(shade)
+	else:
+		var bg := ColorRect.new()
+		bg.color = Color(0.03, 0.04, 0.06)
+		bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		add_child(bg)
 
 	var title := Label.new()
 	title.text = "اللعب الجماعي المحلي (LAN)"

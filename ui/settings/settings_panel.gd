@@ -13,8 +13,9 @@ func _ready() -> void:
 
 
 func _build() -> void:
+	# Keep the real menu panorama visible behind the panel (0.62 shade).
 	var dim := ColorRect.new()
-	dim.color = Color(0.01, 0.015, 0.025, 0.82)
+	dim.color = Color(0.01, 0.015, 0.025, 0.62)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
 

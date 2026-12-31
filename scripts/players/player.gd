@@ -57,9 +57,12 @@ var _bob_time: float = 0.0
 var head: Node3D
 var camera: Camera3D
 var ray: RayCast3D
-var body_mesh: MeshInstance3D
+var body_mesh: Node3D
 var flashlight: SpotLight3D
 var hand_item_mesh: MeshInstance3D
+var _char_anim: AnimationPlayer = null
+var _char_anim_name: String = ""
+var _last_anim_pos: Vector3 = Vector3.ZERO
 
 
 func _ready() -> void:
@@ -81,17 +84,7 @@ func _build_nodes() -> void:
 	col.position = Vector3(0, 0.85, 0)
 	add_child(col)
 
-	body_mesh = MeshInstance3D.new()
-	var capsule := CapsuleMesh.new()
-	capsule.radius = 0.33
-	capsule.height = 1.65
-	body_mesh.mesh = capsule
-	body_mesh.position = Vector3(0, 0.85, 0)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = NetworkManager.PLAYER_COLORS[color_index % NetworkManager.PLAYER_COLORS.size()]
-	mat.roughness = 0.85
-	body_mesh.material_override = mat
-	add_child(body_mesh)
+	body_mesh = _build_character_model()
 
 	head = Node3D.new()
 	head.name = "Head"
@@ -133,6 +126,54 @@ func _build_nodes() -> void:
 	hand_item_mesh.position = Vector3(0.3, -0.25, -0.5)
 	hand_item_mesh.visible = false
 	camera.add_child(hand_item_mesh)
+
+
+## Real CC0 KayKit character (Rogue) with idle/walk/run animations and a
+## player-color tint; falls back to the old capsule when the pack is absent.
+func _build_character_model() -> Node3D:
+	var tint: Color = NetworkManager.PLAYER_COLORS[color_index % NetworkManager.PLAYER_COLORS.size()]
+	if AssetLibrary != null and AssetLibrary.real_available:
+		var ch: Node3D = AssetLibrary.instantiate_character("player", 1.74, tint.lightened(0.25))
+		if ch != null:
+			add_child(ch)
+			_char_anim = ch.get_meta("animation_player", null) as AnimationPlayer
+			if _char_anim != null:
+				_char_anim.play("Idle")
+				_char_anim_name = "Idle"
+			return ch
+	var fallback := MeshInstance3D.new()
+	var capsule := CapsuleMesh.new()
+	capsule.radius = 0.33
+	capsule.height = 1.65
+	fallback.mesh = capsule
+	fallback.position = Vector3(0, 0.85, 0)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = tint
+	mat.roughness = 0.85
+	fallback.material_override = mat
+	add_child(fallback)
+	return fallback
+
+
+func _update_character_animation() -> void:
+	if _char_anim == null:
+		return
+	var target := "Idle"
+	var moved := global_position.distance_to(_last_anim_pos) > 0.01
+	_last_anim_pos = global_position
+	var speed := Vector2(velocity.x, velocity.z).length()
+	if downed:
+		target = "Lie_Idle"
+	elif moved or speed > 0.3:
+		if sprinting or speed > 5.0:
+			target = "Running_A"
+		elif crouching:
+			target = "Walking_C" if _char_anim.has_animation("Walking_C") else "Walking_A"
+		else:
+			target = "Walking_A"
+	if target != _char_anim_name and _char_anim.has_animation(target):
+		_char_anim.play(target, 0.15)
+		_char_anim_name = target
 
 
 func setup(id: int, pname: String, p_owner: int, local: bool, p_color: int) -> void:
@@ -212,6 +253,7 @@ func _process(delta: float) -> void:
 		pitch = lerp_angle(pitch, _target_pitch, clampf(delta * 14.0, 0.0, 1.0))
 		rotation.y = yaw
 		head.rotation.x = pitch
+	_update_character_animation()
 
 
 func _physics_process(delta: float) -> void:

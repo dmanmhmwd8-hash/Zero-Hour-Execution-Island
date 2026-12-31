@@ -1,5 +1,25 @@
 # سجل التغييرات — CHANGELOG
 
+## v1.1.0 — 2026-12-31
+### أُضيف
+- **أصول حقيقية CC0**: 26 مجسماً ثلاثي الأبعاد (GLTF 1K) و8 خامات PBR (2K) و4 خلفيات بانورامية من Poly Haven، وشخصيتان مجسّمتان (Rogue وKnight بهيكل عظمي و76 حركة) من KayKit Character Pack: Adventures 1.0 للمؤلف Kay Lousberg — كلها برخصة CC0 1.0 Universal. السجل الكامل في `assets/credits.md` و `documentation/assets.md`.
+- **خط تنزيل الأصول**: `tools/fetch_real_assets.py` + `tools/real_assets_lock.json` (روابط ثابتة + SHA-256 لكل ملف) + `tools/real_assets_sources.json`؛ المستودع لا يحتوي ملفات ثنائية (`assets/real/` مستثنى) والتنزيل والتحقق يجريان في GitHub Actions مع فشل واضح عند أي نقص (`REAL ASSETS FAILED`).
+- **مكتبة الأصول**: `AssetLibrary` يتعرّف الآن على حزمة الأصول الحقيقية: `real_available`، `real_model_ids`، `real_character_ids`، `real_texture_ids`، `real_ui_ids`، `instantiate_model`، `instantiate_character` (تصغير تلقائي للطول + تلوين + ربط AnimationPlayer)، `real_texture` (ألبيدو/نرمال/خشونة)، `real_ui_texture`، و`parse_real_manifest` — مع بدائل آمنة عند غياب الملفات.
+- **العالم** (`scripts/environment/game_world.gd`): `_spawn_model` يستبدل الصناديق والبراميل والصخور والأشجار والنباتات والفوانيس بالمجسمات الحقيقية مع صندوق تصادم مطابق للقديم؛ عناصر الهروب الأربعة لها مجسمات حقيقية (مقص، جيري كن، سترة نجاة، صندوق)؛ حطام سفينة قرب المنارة؛ الخامات الحقيقية تُفضَّل على HD في `_mat()`.
+- **الشخصيات**: اللاعب (`scripts/players/player.gd`) يستخدم Rogue الحقيقي مع حركات Idle/Walking/Running/Lie_Idle وتلوين بلون اللاعب؛ الحراس (`scripts/guards/guard.gd`) يستخدمون Knight مع Idle/Walking/Running؛ القارب (`scripts/vehicles/boat.gd`) فيه عوامة نجاة وفانوس حقيقيان.
+- **الواجهة**: خلفيات حقيقية في القائمة الرئيسية والإعدادات واللوبي/التحميل وشاشتي الفوز والفشل مع تعتيم يحافظ على قراءة العربية، وتحديث رقم الإصدار إلى 1.1.0 وسطر إسناد المصادر.
+- **اختبارات**: `_test_real_assets` (18 فحصاً) في `tests/test_runner.gd` فأصبح المجموع **137 فحصاً**، وسين جديد `tests/real_assets_check.tscn` يتحقق من تحميل كل المجسمات والشخصيات والخامات والخلفيات واستخدام العالم الحقيقي لها، وفحص إضافي في CI لوجود الأصول داخل APK وحزمة التصدير.
+
+### تغيّر
+- `export_presets.cfg`: `include_filter` يضم `assets/real/manifest.json,assets/real/textures/*,assets/real/ui/*`؛ `version/code=3` و`version/name="1.1.0"`؛ `project.godot` → 1.1.0.
+- سير العمل: خطوة تنزيل الأصول قبل توليد HD واستيرادها، تشغيل `real_assets_check`، تحقق `apksigner`/`aapt2` كما هو، وإنشاء Release باسم `v1.1.0`.
+- `assets/credits.md` و`documentation/assets.md` جديدان.
+
+### ملاحظات
+- لا تتوفر مجسمات حقيقية لمنارة أو مبنى سجن أو قارب RHIB مطابق؛ بقيت هندسية بخامات حقيقية وأُضيفت مجسمات واقعية حولها.
+- شخصيات KayKit بأسلوب كرتوني فانتازي.
+- لم يُختبر APK على جهاز Android حقيقي؛ راجع README «حالة التصدير».
+
 ## v1.0.0 — 2026-12-31
 ### أُضيف
 - **حزمة أصول HD** (`tools/generate_hd_assets.py`) تُولَّد داخل GitHub Actions وتُدمج في APK: 4 مجموعات خامات PBR بدقة 4K (ألبيدو + نرمال + خشونة)، سماء ليلية بانورامية 8K، 8 مقاطع موسيقى OGG، و5 حلقات صوت بيئة OGG. المستودع يبقى خفيفاً (المجلد `assets/hd/` مستثنى من Git ويُبنى وقت CI).
